@@ -1,0 +1,9 @@
+.quarto/
+.DS_Store
+__pycache__/
+.Rhistory
+.RData
+.Rproj.user/
+
+/.quarto/
+**/*.quarto_ipynb

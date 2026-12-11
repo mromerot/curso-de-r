@@ -1,0 +1,44 @@
+project:
+  type: book
+  output-dir: docs
+
+lang: es
+
+book:
+  title: "Curso de R"
+  subtitle: "Análisis de datos y estadística"
+  description: "Notas de clase del curso de R, escritas entre 2013 y 2020: de los fundamentos del lenguaje a modelos mixtos, series de tiempo, redes y análisis espacial."
+  author: "Mauricio Romero Torres"
+  site-url: https://mromerot.github.io/curso-de-r/
+  repo-url: https://github.com/mromerot/curso-de-r
+  repo-actions: [source, issue]
+  search: true
+  chapters:
+    - index.qmd
+    - 00-fundamentos.qmd
+    - 01-programacion.qmd
+    - 02-datos.qmd
+    - 03-visualizacion.qmd
+    - 04-estadistica-basica.qmd
+    - 05-modelos-lineales.qmd
+    - 06-modelos-mixtos.qmd
+    - 07-gam-series.qmd
+    - 08-redes.qmd
+    - 09-espacial.qmd
+    - 10-aplicaciones.qmd
+
+execute:
+  freeze: auto
+  echo: true
+  warning: false
+  message: false
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    fig-align: center
+    fig-dpi: 150
+    code-fold: false
+    code-tools: true
+    code-copy: true
