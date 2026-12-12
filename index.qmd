@@ -7,7 +7,7 @@ editor: visual
 
 ## Presentación
 
-Este minicurso reúne, en once cuadernos, mis notas de trabajo con R en estadística, análisis de redes, series de tiempo y datos espaciales. Están reescritas como un curso: cada cuaderno explica la **teoría** necesaria, muestra el **código** paso a paso con datos que se pueden ejecutar sin descargar nada, incluye **gráficos** y termina con **ejercicios** resueltos y lecturas para profundizar.
+Este minicurso reúne, en once cuadernos, mis notas de clase de R, escritas entre 2013 y 2020, sobre estadística, análisis de redes, series de tiempo y datos espaciales. Están reescritas como un curso: cada cuaderno explica la **teoría** necesaria, muestra el **código** paso a paso con datos que se pueden ejecutar sin descargar nada, incluye **gráficos** y termina con **ejercicios** resueltos y lecturas para profundizar.
 
 Todo el código se ejecuta al construir el sitio, por lo que los resultados y las figuras que ves son los que produce el código.
 
