@@ -41,8 +41,16 @@ Al terminar este cuaderno podrás:
 5. Manejar **fechas**, **texto** y **factores**.
 6. Diagnosticar y tratar **datos faltantes**.
 
-```{webr}
+```{r}
 #| label: paquetes
+library(tidyverse)   # dplyr, tidyr, readr, stringr, forcats, ggplot2...
+library(lubridate)   # fechas
+library(palmerpenguins)
+set.seed(2026)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 library(tidyverse)   # dplyr, tidyr, readr, stringr, forcats, ggplot2...
@@ -51,14 +59,31 @@ library(palmerpenguins)
 set.seed(2026)
 ```
 
+
 ## 1. Importar y exportar
 
 Los datos vienen casi siempre en archivos de texto separados por comas (CSV). `readr::read_csv()` es rápido, adivina el tipo de cada columna y devuelve un `tibble` (un `data.frame` con mejor impresión).
 
 Como aquí no tenemos un archivo, primero **escribimos** uno temporal y luego lo leemos. Es el mismo procedimiento que con tus propios archivos:
 
-```{webr}
+```{r}
 #| label: importar
+ruta <- tempfile(fileext = ".csv")
+
+muestras <- tibble(
+  estacion = c("E01", "E02", "E03", "E04"),
+  fecha    = as.Date(c("2025-03-01", "2025-03-01", "2025-03-02", "2025-03-02")),
+  temp_c   = c(26.4, 27.1, NA, 25.8),
+  salinidad = c(34.9, 35.2, 35.0, 34.7)
+)
+
+write_csv(muestras, ruta)        # exportar
+leidos <- read_csv(ruta)         # importar
+leidos
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 ruta <- tempfile(fileext = ".csv")
@@ -75,16 +100,61 @@ leidos <- read_csv(ruta)         # importar
 leidos
 ```
 
+```{webr}
+#| exercise: ej-importar
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-importar"}
+```{webr}
+#| exercise: ej-importar
+#| solution: true
+ruta <- tempfile(fileext = ".csv")
+
+muestras <- tibble(
+  estacion = c("E01", "E02", "E03", "E04"),
+  fecha    = as.Date(c("2025-03-01", "2025-03-01", "2025-03-02", "2025-03-02")),
+  temp_c   = c(26.4, 27.1, NA, 25.8),
+  salinidad = c(34.9, 35.2, 35.0, 34.7)
+)
+
+write_csv(muestras, ruta)        # exportar
+leidos <- read_csv(ruta)         # importar
+leidos
+```
+:::
+
+
 Observa que `read_csv()` reconoció `fecha` como fecha (`<date>`) y `temp_c` como número. Si necesitas controlar los tipos usa `col_types`:
 
-```{webr}
+```{r}
 #| label: col-types
-#| autorun: true
-#| warning: false
 read_csv(ruta, col_types = cols(estacion = col_character(),
                                 fecha = col_date("%Y-%m-%d"),
                                 .default = col_double()))
 ```
+
+```{webr}
+#| exercise: ej-col-types
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-col-types"}
+```{webr}
+#| exercise: ej-col-types
+#| solution: true
+read_csv(ruta, col_types = cols(estacion = col_character(),
+                                fecha = col_date("%Y-%m-%d"),
+                                .default = col_double()))
+```
+:::
+
 
 ::: {.callout-tip}
 ## Consejos para archivos reales
@@ -104,8 +174,19 @@ Un conjunto de datos es **ordenado** cuando cumple tres reglas (Wickham, 2014):
 
 Muchas tablas hechas para leer (con años en columnas, por ejemplo) violan la regla 1. Se llaman de formato **ancho**. Para analizar y graficar con R conviene el formato **largo**.
 
-```{webr}
+```{r}
 #| label: ancho
+ancho <- tibble(
+  pais = c("Colombia", "Perú", "Chile"),
+  `2020` = c(50.9, 33.0, 19.4),
+  `2021` = c(51.5, 33.4, 19.5),
+  `2022` = c(52.1, 33.7, 19.6)
+)
+ancho
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 ancho <- tibble(
@@ -117,10 +198,44 @@ ancho <- tibble(
 ancho
 ```
 
+```{webr}
+#| exercise: ej-ancho
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-ancho"}
+```{webr}
+#| exercise: ej-ancho
+#| solution: true
+ancho <- tibble(
+  pais = c("Colombia", "Perú", "Chile"),
+  `2020` = c(50.9, 33.0, 19.4),
+  `2021` = c(51.5, 33.4, 19.5),
+  `2022` = c(52.1, 33.7, 19.6)
+)
+ancho
+```
+:::
+
+
 `pivot_longer()` convierte columnas en filas y `pivot_wider()` hace lo contrario:
 
-```{webr}
+```{r}
 #| label: pivot
+largo <- ancho |>
+  pivot_longer(cols = -pais, names_to = "anio", values_to = "poblacion_millones") |>
+  mutate(anio = as.integer(anio))
+largo
+
+largo |>
+  pivot_wider(names_from = pais, values_from = poblacion_millones)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 largo <- ancho |>
@@ -133,10 +248,32 @@ largo |>
 ```
 
 ```{webr}
-#| label: fig-largo
-#| fig-height: 3
-#| autorun: true
+#| exercise: ej-pivot
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-pivot"}
+```{webr}
+#| exercise: ej-pivot
+#| solution: true
+largo <- ancho |>
+  pivot_longer(cols = -pais, names_to = "anio", values_to = "poblacion_millones") |>
+  mutate(anio = as.integer(anio))
+largo
+
+largo |>
+  pivot_wider(names_from = pais, values_from = poblacion_millones)
+```
+:::
+
+
+```{r}
+#| label: fig-largo
+#| fig-cap: "El formato largo se mapea directamente a la estética de ggplot2: una columna para el eje x, una para el eje y y otra para el color."
+#| fig-height: 3
 ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
   geom_line() + geom_point() +
   scale_x_continuous(breaks = 2020:2022) +
@@ -145,9 +282,28 @@ ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
   theme_minimal(base_size = 12)
 ```
 
-::: {.pie-live}
-El formato largo se mapea directamente a la estética de ggplot2: una columna para el eje x, una para el eje y y otra para el color.
+```{webr}
+#| exercise: ej-fig-largo
+#| envir: global
+#| warning: false
+#| fig-height: 3
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-largo"}
+```{webr}
+#| exercise: ej-fig-largo
+#| solution: true
+ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
+  geom_line() + geom_point() +
+  scale_x_continuous(breaks = 2020:2022) +
+  scale_colour_brewer(palette = "Set2", name = NULL) +
+  labs(x = "Año", y = "Población (millones)") +
+  theme_minimal(base_size = 12)
+```
 :::
+
 
 ## 3. Los verbos de dplyr
 
@@ -163,17 +319,30 @@ El formato largo se mapea directamente a la estética de ggplot2: una columna pa
 
 Usamos la tabla de pingüinos de Palmer (344 pingüinos de tres especies en la Antártida):
 
-```{webr}
+```{r}
 #| label: pinguinos
-#| autorun: true
-#| warning: false
 glimpse(penguins)
 ```
 
 ```{webr}
-#| label: verbos
-#| autorun: true
+#| exercise: ej-pinguinos
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-pinguinos"}
+```{webr}
+#| exercise: ej-pinguinos
+#| solution: true
+glimpse(penguins)
+```
+:::
+
+
+```{r}
+#| label: verbos
 penguins |>
   select(especie = species, isla = island, masa_g = body_mass_g, sexo = sex) |>
   filter(!is.na(masa_g), sexo == "female") |>
@@ -182,12 +351,32 @@ penguins |>
   head(5)
 ```
 
+```{webr}
+#| exercise: ej-verbos
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-verbos"}
+```{webr}
+#| exercise: ej-verbos
+#| solution: true
+penguins |>
+  select(especie = species, isla = island, masa_g = body_mass_g, sexo = sex) |>
+  filter(!is.na(masa_g), sexo == "female") |>
+  mutate(masa_kg = masa_g / 1000) |>
+  arrange(desc(masa_kg)) |>
+  head(5)
+```
+:::
+
+
 Resumir por grupos:
 
-```{webr}
+```{r}
 #| label: resumen-grupos
-#| autorun: true
-#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species, island) |>
@@ -197,14 +386,35 @@ penguins |>
             .groups = "drop")
 ```
 
+```{webr}
+#| exercise: ej-resumen-grupos
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-resumen-grupos"}
+```{webr}
+#| exercise: ej-resumen-grupos
+#| solution: true
+penguins |>
+  filter(!is.na(body_mass_g)) |>
+  group_by(species, island) |>
+  summarise(n = n(),
+            masa_media = mean(body_mass_g),
+            masa_sd = sd(body_mass_g),
+            .groups = "drop")
+```
+:::
+
+
 ### Seleccionar el máximo de cada grupo
 
 Un problema frecuente es quedarse con la fila de mayor valor de cada grupo. `slice_max()` lo resuelve sin código complicado:
 
-```{webr}
+```{r}
 #| label: slice-max
-#| autorun: true
-#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species) |>
@@ -212,16 +422,54 @@ penguins |>
   select(species, island, sex, body_mass_g)
 ```
 
+```{webr}
+#| exercise: ej-slice-max
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-slice-max"}
+```{webr}
+#| exercise: ej-slice-max
+#| solution: true
+penguins |>
+  filter(!is.na(body_mass_g)) |>
+  group_by(species) |>
+  slice_max(body_mass_g, n = 1, with_ties = FALSE) |>
+  select(species, island, sex, body_mass_g)
+```
+:::
+
+
 ### Varias columnas a la vez con `across()`
 
-```{webr}
+```{r}
 #| label: across
-#| autorun: true
-#| warning: false
 penguins |>
   group_by(species) |>
   summarise(across(where(is.numeric), \(x) mean(x, na.rm = TRUE)))
 ```
+
+```{webr}
+#| exercise: ej-across
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-across"}
+```{webr}
+#| exercise: ej-across
+#| solution: true
+penguins |>
+  group_by(species) |>
+  summarise(across(where(is.numeric), \(x) mean(x, na.rm = TRUE)))
+```
+:::
+
 
 ## 4. Unir tablas
 
@@ -234,8 +482,18 @@ Cuando la información está repartida en varias tablas se unen por una **llave*
 | `full_join(x, y)` | todas las filas de ambas |
 | `anti_join(x, y)` | filas de `x` sin pareja en `y` |
 
-```{webr}
+```{r}
 #| label: joins
+estaciones <- tibble(estacion = c("E01", "E02", "E03", "E05"),
+                     municipio = c("Tumaco", "Buenaventura", "Bahía Solano", "Nuquí"))
+
+leidos |> left_join(estaciones, by = "estacion")     # conserva las 4 muestras
+leidos |> inner_join(estaciones, by = "estacion")    # solo las que tienen municipio
+leidos |> anti_join(estaciones, by = "estacion")     # muestras sin municipio
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 estaciones <- tibble(estacion = c("E01", "E02", "E03", "E05"),
@@ -246,12 +504,49 @@ leidos |> inner_join(estaciones, by = "estacion")    # solo las que tienen munic
 leidos |> anti_join(estaciones, by = "estacion")     # muestras sin municipio
 ```
 
+```{webr}
+#| exercise: ej-joins
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-joins"}
+```{webr}
+#| exercise: ej-joins
+#| solution: true
+estaciones <- tibble(estacion = c("E01", "E02", "E03", "E05"),
+                     municipio = c("Tumaco", "Buenaventura", "Bahía Solano", "Nuquí"))
+
+leidos |> left_join(estaciones, by = "estacion")     # conserva las 4 muestras
+leidos |> inner_join(estaciones, by = "estacion")    # solo las que tienen municipio
+leidos |> anti_join(estaciones, by = "estacion")     # muestras sin municipio
+```
+:::
+
+
 ### Combinar varios archivos en uno
 
 Si tienes un archivo por mes (o por estación) con las mismas columnas, léelos todos y apílalos:
 
-```{webr}
+```{r}
 #| label: varios-archivos
+carpeta <- file.path(tempdir(), "mensual")
+dir.create(carpeta, showWarnings = FALSE)
+
+for (mes in c("2025-01", "2025-02", "2025-03")) {
+  tibble(mes = mes, estacion = c("E01", "E02"), lluvia_mm = round(runif(2, 0, 200))) |>
+    write_csv(file.path(carpeta, paste0("lluvia_", mes, ".csv")))
+}
+
+archivos <- list.files(carpeta, pattern = "\\.csv$", full.names = TRUE)
+todos <- map_dfr(archivos, read_csv, show_col_types = FALSE)
+todos
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 carpeta <- file.path(tempdir(), "mensual")
@@ -267,14 +562,51 @@ todos <- map_dfr(archivos, read_csv, show_col_types = FALSE)
 todos
 ```
 
+```{webr}
+#| exercise: ej-varios-archivos
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-varios-archivos"}
+```{webr}
+#| exercise: ej-varios-archivos
+#| solution: true
+carpeta <- file.path(tempdir(), "mensual")
+dir.create(carpeta, showWarnings = FALSE)
+
+for (mes in c("2025-01", "2025-02", "2025-03")) {
+  tibble(mes = mes, estacion = c("E01", "E02"), lluvia_mm = round(runif(2, 0, 200))) |>
+    write_csv(file.path(carpeta, paste0("lluvia_", mes, ".csv")))
+}
+
+archivos <- list.files(carpeta, pattern = "\\.csv$", full.names = TRUE)
+todos <- map_dfr(archivos, read_csv, show_col_types = FALSE)
+todos
+```
+:::
+
+
 ## 5. Texto, fechas y factores
 
 ### Texto con `stringr`
 
 Un problema típico es que los códigos pierden los ceros a la izquierda al importarlos (`"007"` se vuelve `7`). `str_pad()` los recupera:
 
-```{webr}
+```{r}
 #| label: stringr
+codigos <- c(7, 42, 105)
+str_pad(codigos, width = 4, side = "left", pad = "0")
+
+nombres <- c("  Bogotá D.C. ", "MEDELLÍN", "cali")
+nombres |> str_trim() |> str_to_title()
+str_detect(nombres, regex("cali", ignore_case = TRUE))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 codigos <- c(7, 42, 105)
@@ -285,12 +617,44 @@ nombres |> str_trim() |> str_to_title()
 str_detect(nombres, regex("cali", ignore_case = TRUE))
 ```
 
+```{webr}
+#| exercise: ej-stringr
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-stringr"}
+```{webr}
+#| exercise: ej-stringr
+#| solution: true
+codigos <- c(7, 42, 105)
+str_pad(codigos, width = 4, side = "left", pad = "0")
+
+nombres <- c("  Bogotá D.C. ", "MEDELLÍN", "cali")
+nombres |> str_trim() |> str_to_title()
+str_detect(nombres, regex("cali", ignore_case = TRUE))
+```
+:::
+
+
 ### Fechas con `lubridate`
 
 Las fechas se guardan como números (días desde 1970-01-01), lo que permite restarlas y extraer componentes. Las funciones `ymd()`, `dmy()`, `mdy()` interpretan el orden que tenga el texto:
 
-```{webr}
+```{r}
 #| label: fechas
+f <- dmy(c("15/03/2025", "01/07/2025", "31/12/2025"))
+f
+year(f); month(f, label = TRUE); wday(f, label = TRUE)
+f[2] - f[1]                          # diferencia en días
+interval(f[1], f[3]) / months(1)     # diferencia en meses
+seq(f[1], by = "month", length.out = 4)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 f <- dmy(c("15/03/2025", "01/07/2025", "31/12/2025"))
@@ -302,8 +666,47 @@ seq(f[1], by = "month", length.out = 4)
 ```
 
 ```{webr}
+#| exercise: ej-fechas
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fechas"}
+```{webr}
+#| exercise: ej-fechas
+#| solution: true
+f <- dmy(c("15/03/2025", "01/07/2025", "31/12/2025"))
+f
+year(f); month(f, label = TRUE); wday(f, label = TRUE)
+f[2] - f[1]                          # diferencia en días
+interval(f[1], f[3]) / months(1)     # diferencia en meses
+seq(f[1], by = "month", length.out = 4)
+```
+:::
+
+
+```{r}
 #| label: fig-fechas
+#| fig-cap: "Agrupar por mes con floor_date() es la forma más simple de pasar de datos diarios a mensuales."
 #| fig-height: 3
+diario <- tibble(fecha = seq(ymd("2025-01-01"), ymd("2025-06-30"), by = "day"),
+                 lluvia = rgamma(181, shape = 0.6, scale = 8))
+
+diario |>
+  mutate(mes = floor_date(fecha, "month")) |>
+  group_by(mes) |>
+  summarise(total_mm = sum(lluvia)) |>
+  ggplot(aes(mes, total_mm)) +
+  geom_col(fill = "#2a9d8f") +
+  scale_x_date(date_labels = "%b") +
+  labs(x = NULL, y = "Lluvia mensual (mm)") +
+  theme_minimal(base_size = 12)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 diario <- tibble(fecha = seq(ymd("2025-01-01"), ymd("2025-06-30"), by = "day"),
@@ -320,19 +723,43 @@ diario |>
   theme_minimal(base_size = 12)
 ```
 
-::: {.pie-live}
-Agrupar por mes con floor_date() es la forma más simple de pasar de datos diarios a mensuales.
+```{webr}
+#| exercise: ej-fig-fechas
+#| envir: global
+#| warning: false
+#| fig-height: 3
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-fechas"}
+```{webr}
+#| exercise: ej-fig-fechas
+#| solution: true
+diario <- tibble(fecha = seq(ymd("2025-01-01"), ymd("2025-06-30"), by = "day"),
+                 lluvia = rgamma(181, shape = 0.6, scale = 8))
+
+diario |>
+  mutate(mes = floor_date(fecha, "month")) |>
+  group_by(mes) |>
+  summarise(total_mm = sum(lluvia)) |>
+  ggplot(aes(mes, total_mm)) +
+  geom_col(fill = "#2a9d8f") +
+  scale_x_date(date_labels = "%b") +
+  labs(x = NULL, y = "Lluvia mensual (mm)") +
+  theme_minimal(base_size = 12)
+```
 :::
+
 
 ### Factores con `forcats`
 
 Un **factor** es una variable categórica con un conjunto fijo de niveles, y su orden define cómo se ordenan tablas y gráficos.
 
-```{webr}
+```{r}
 #| label: fig-factores
+#| fig-cap: "fct_reorder() ordena las categorías por su valor, lo que hace el gráfico mucho más fácil de leer."
 #| fig-height: 2.8
-#| autorun: true
-#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species) |>
@@ -344,9 +771,31 @@ penguins |>
   theme_minimal(base_size = 12)
 ```
 
-::: {.pie-live}
-fct_reorder() ordena las categorías por su valor, lo que hace el gráfico mucho más fácil de leer.
+```{webr}
+#| exercise: ej-fig-factores
+#| envir: global
+#| warning: false
+#| fig-height: 2.8
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-factores"}
+```{webr}
+#| exercise: ej-fig-factores
+#| solution: true
+penguins |>
+  filter(!is.na(body_mass_g)) |>
+  group_by(species) |>
+  summarise(masa = mean(body_mass_g)) |>
+  mutate(species = fct_reorder(species, masa)) |>
+  ggplot(aes(masa, species)) +
+  geom_col(fill = "#e76f51") +
+  labs(x = "Masa media (g)", y = NULL) +
+  theme_minimal(base_size = 12)
+```
 :::
+
 
 Otras funciones útiles: `fct_relevel()` (cambiar el orden a mano), `fct_recode()` (renombrar niveles), `fct_lump_n()` (agrupar niveles raros en "Otros") y `droplevels()` (descartar niveles sin datos).
 
@@ -360,31 +809,79 @@ Antes de decidir qué hacer con los `NA` hay que preguntarse **por qué faltan**
 
 Primero, contar dónde faltan los datos:
 
-```{webr}
+```{r}
 #| label: faltantes
-#| autorun: true
-#| warning: false
 penguins |>
   summarise(across(everything(), \(x) sum(is.na(x)))) |>
   pivot_longer(everything(), names_to = "variable", values_to = "faltantes") |>
   filter(faltantes > 0)
 ```
 
+```{webr}
+#| exercise: ej-faltantes
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-faltantes"}
+```{webr}
+#| exercise: ej-faltantes
+#| solution: true
+penguins |>
+  summarise(across(everything(), \(x) sum(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "faltantes") |>
+  filter(faltantes > 0)
+```
+:::
+
+
 Luego, explorar si faltan de forma aleatoria: ¿hay más `NA` en el sexo según la especie o la isla?
 
-```{webr}
+```{r}
 #| label: patron-faltantes
-#| autorun: true
-#| warning: false
 penguins |>
   group_by(species, island) |>
   summarise(prop_sexo_faltante = mean(is.na(sex)), n = n(), .groups = "drop")
 ```
 
+```{webr}
+#| exercise: ej-patron-faltantes
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-patron-faltantes"}
+```{webr}
+#| exercise: ej-patron-faltantes
+#| solution: true
+penguins |>
+  group_by(species, island) |>
+  summarise(prop_sexo_faltante = mean(is.na(sex)), n = n(), .groups = "drop")
+```
+:::
+
+
 Las opciones más simples para tratarlos son: **eliminar** (`drop_na()`), que es razonable si es MCAR y son pocos casos, o **imputar** (reemplazar por un valor razonable), por ejemplo con la mediana del grupo:
 
-```{webr}
+```{r}
 #| label: imputacion
+completos <- penguins |> drop_na(body_mass_g, sex)
+nrow(penguins); nrow(completos)
+
+imputado <- penguins |>
+  group_by(species) |>
+  mutate(masa_imputada = coalesce(body_mass_g, median(body_mass_g, na.rm = TRUE))) |>
+  ungroup()
+
+imputado |> filter(is.na(body_mass_g)) |> select(species, body_mass_g, masa_imputada)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 completos <- penguins |> drop_na(body_mass_g, sex)
@@ -397,6 +894,31 @@ imputado <- penguins |>
 
 imputado |> filter(is.na(body_mass_g)) |> select(species, body_mass_g, masa_imputada)
 ```
+
+```{webr}
+#| exercise: ej-imputacion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-imputacion"}
+```{webr}
+#| exercise: ej-imputacion
+#| solution: true
+completos <- penguins |> drop_na(body_mass_g, sex)
+nrow(penguins); nrow(completos)
+
+imputado <- penguins |>
+  group_by(species) |>
+  mutate(masa_imputada = coalesce(body_mass_g, median(body_mass_g, na.rm = TRUE))) |>
+  ungroup()
+
+imputado |> filter(is.na(body_mass_g)) |> select(species, body_mass_g, masa_imputada)
+```
+:::
+
 
 ::: {.callout-warning}
 ## Cuidado con la imputación simple
@@ -411,13 +933,19 @@ Reemplazar por la media o la mediana reduce artificialmente la variabilidad y pu
 4. **Unir.** Crea una tabla con la altitud de cada una de las estaciones E01–E04 y únela a `leidos`.
 5. **Fechas.** ¿Cuántos días hay entre `2025-03-15` y el 1 de enero de 2026? ¿Qué día de la semana cae?
 
+```{webr}
+#| exercise: ej-libre
+#| envir: global
+#| warning: false
+# Resuelve aquí los ejercicios.
+
+```
+
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{webr}
+```{r}
 #| label: soluciones
-#| autorun: true
-#| warning: false
 # 1
 tmp <- tempfile(fileext = ".csv"); write_csv(muestras, tmp)
 all.equal(muestras, read_csv(tmp, show_col_types = FALSE), check.attributes = FALSE)

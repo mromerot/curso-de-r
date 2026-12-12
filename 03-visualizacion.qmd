@@ -43,8 +43,22 @@ Al terminar este cuaderno podrás:
 5. Representar **incertidumbre** (barras de error, bandas) y detectar valores atípicos.
 6. Guardar figuras con calidad de publicación y crear versiones interactivas.
 
-```{webr}
+```{r}
 #| label: paquetes
+library(tidyverse)
+library(palmerpenguins)
+library(patchwork)
+library(scales)
+set.seed(2026)
+
+# Un tema común para todo el cuaderno
+theme_set(theme_minimal(base_size = 12) +
+            theme(plot.title.position = "plot",
+                  panel.grid.minor = element_blank()))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 library(tidyverse)
@@ -58,6 +72,7 @@ theme_set(theme_minimal(base_size = 12) +
             theme(plot.title.position = "plot",
                   panel.grid.minor = element_blank()))
 ```
+
 
 ## 1. Teoría: la gramática de gráficos
 
@@ -75,10 +90,23 @@ Un gráfico de `ggplot2` se construye combinando componentes independientes (Wil
 
 Se suman con `+`. Empecemos con el gráfico más simple, un diagrama de dispersión, y agreguemos una capa a la vez:
 
-```{webr}
+```{r}
 #| label: fig-capas
+#| fig-cap: "El mismo gráfico construido capa a capa: (a) datos y geometría, (b) color por especie, (c) recta de ajuste por especie."
 #| fig-height: 3.4
 #| fig-width: 10
+p <- ggplot(penguins, aes(flipper_length_mm, body_mass_g))
+
+g_a <- p + geom_point() + labs(title = "a")
+g_b <- p + geom_point(aes(colour = species)) + labs(title = "b")
+g_c <- p + geom_point(aes(colour = species), alpha = 0.6) +
+  geom_smooth(aes(colour = species), method = "lm", se = FALSE) + labs(title = "c")
+
+g_a | g_b | g_c
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 p <- ggplot(penguins, aes(flipper_length_mm, body_mass_g))
@@ -91,9 +119,31 @@ g_c <- p + geom_point(aes(colour = species), alpha = 0.6) +
 g_a | g_b | g_c
 ```
 
-::: {.pie-live}
-El mismo gráfico construido capa a capa: (a) datos y geometría, (b) color por especie, (c) recta de ajuste por especie.
+```{webr}
+#| exercise: ej-fig-capas
+#| envir: global
+#| warning: false
+#| fig-height: 3.4
+#| fig-width: 10
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-capas"}
+```{webr}
+#| exercise: ej-fig-capas
+#| solution: true
+p <- ggplot(penguins, aes(flipper_length_mm, body_mass_g))
+
+g_a <- p + geom_point() + labs(title = "a")
+g_b <- p + geom_point(aes(colour = species)) + labs(title = "b")
+g_c <- p + geom_point(aes(colour = species), alpha = 0.6) +
+  geom_smooth(aes(colour = species), method = "lm", se = FALSE) + labs(title = "c")
+
+g_a | g_b | g_c
+```
 :::
+
 
 ::: {.callout-tip}
 ## Consejo: dónde poner `aes()`
@@ -113,10 +163,34 @@ Una estética puesta en `ggplot(aes(...))` la heredan todas las capas. Puesta de
 
 ### Distribuciones
 
-```{webr}
+```{r}
 #| label: fig-distribuciones
+#| fig-cap: "Tres formas de mostrar la distribución de la masa corporal: histograma, densidad por especie y diagrama de cajas con los puntos individuales."
 #| fig-height: 3.6
 #| fig-width: 10
+pd <- drop_na(penguins, body_mass_g)
+
+h <- ggplot(pd, aes(body_mass_g)) +
+  geom_histogram(bins = 25, fill = "grey70", colour = "white") +
+  labs(x = "Masa (g)", y = "Frecuencia", title = "Histograma")
+
+d <- ggplot(pd, aes(body_mass_g, fill = species)) +
+  geom_density(alpha = 0.55, colour = NA) +
+  scale_fill_brewer(palette = "Set2", name = NULL) +
+  labs(x = "Masa (g)", y = "Densidad", title = "Densidad") +
+  theme(legend.position = "bottom")
+
+b <- ggplot(pd, aes(species, body_mass_g, colour = species)) +
+  geom_jitter(width = 0.15, alpha = 0.4, size = 1) +
+  geom_boxplot(fill = NA, colour = "black", outlier.shape = NA, width = 0.5) +
+  scale_colour_brewer(palette = "Set2", guide = "none") +
+  labs(x = NULL, y = "Masa (g)", title = "Caja + puntos")
+
+h | d | b
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 pd <- drop_na(penguins, body_mass_g)
@@ -140,14 +214,63 @@ b <- ggplot(pd, aes(species, body_mass_g, colour = species)) +
 h | d | b
 ```
 
-::: {.pie-live}
-Tres formas de mostrar la distribución de la masa corporal: histograma, densidad por especie y diagrama de cajas con los puntos individuales.
+```{webr}
+#| exercise: ej-fig-distribuciones
+#| envir: global
+#| warning: false
+#| fig-height: 3.6
+#| fig-width: 10
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-distribuciones"}
+```{webr}
+#| exercise: ej-fig-distribuciones
+#| solution: true
+pd <- drop_na(penguins, body_mass_g)
+
+h <- ggplot(pd, aes(body_mass_g)) +
+  geom_histogram(bins = 25, fill = "grey70", colour = "white") +
+  labs(x = "Masa (g)", y = "Frecuencia", title = "Histograma")
+
+d <- ggplot(pd, aes(body_mass_g, fill = species)) +
+  geom_density(alpha = 0.55, colour = NA) +
+  scale_fill_brewer(palette = "Set2", name = NULL) +
+  labs(x = "Masa (g)", y = "Densidad", title = "Densidad") +
+  theme(legend.position = "bottom")
+
+b <- ggplot(pd, aes(species, body_mass_g, colour = species)) +
+  geom_jitter(width = 0.15, alpha = 0.4, size = 1) +
+  geom_boxplot(fill = NA, colour = "black", outlier.shape = NA, width = 0.5) +
+  scale_colour_brewer(palette = "Set2", guide = "none") +
+  labs(x = NULL, y = "Masa (g)", title = "Caja + puntos")
+
+h | d | b
+```
 :::
+
 
 Un **diagrama de cajas** resume la distribución con cinco números: la mediana (línea central), el primer y tercer cuartil (bordes de la caja) y los bigotes, que llegan hasta el dato más lejano que esté a menos de 1,5 veces el rango intercuartílico ($IQR = Q_3 - Q_1$) de la caja. Los puntos más allá de los bigotes se marcan como posibles **valores atípicos**.
 
-```{webr}
+```{r}
 #| label: atipicos
+# Identificar los valores atípicos con la regla de 1.5 * IQR
+atipicos <- function(x) {
+  q <- quantile(x, c(0.25, 0.75), na.rm = TRUE)
+  iqr <- diff(q)
+  x < q[1] - 1.5 * iqr | x > q[2] + 1.5 * iqr
+}
+
+penguins |>
+  drop_na(body_mass_g) |>
+  group_by(species) |>
+  filter(atipicos(body_mass_g)) |>
+  select(species, island, sex, body_mass_g)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 # Identificar los valores atípicos con la regla de 1.5 * IQR
@@ -164,6 +287,34 @@ penguins |>
   select(species, island, sex, body_mass_g)
 ```
 
+```{webr}
+#| exercise: ej-atipicos
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-atipicos"}
+```{webr}
+#| exercise: ej-atipicos
+#| solution: true
+# Identificar los valores atípicos con la regla de 1.5 * IQR
+atipicos <- function(x) {
+  q <- quantile(x, c(0.25, 0.75), na.rm = TRUE)
+  iqr <- diff(q)
+  x < q[1] - 1.5 * iqr | x > q[2] + 1.5 * iqr
+}
+
+penguins |>
+  drop_na(body_mass_g) |>
+  group_by(species) |>
+  filter(atipicos(body_mass_g)) |>
+  select(species, island, sex, body_mass_g)
+```
+:::
+
+
 ::: {.callout-warning}
 ## Un valor atípico no es un error
 Antes de eliminar un dato extremo verifica si es un error de medición o de digitación, o si es un valor real e informativo. Documenta siempre qué hiciste y por qué.
@@ -173,9 +324,26 @@ Antes de eliminar un dato extremo verifica si es un error de medición o de digi
 
 Un promedio sin su incertidumbre es media historia. El intervalo de confianza del 95 % de la media es $\bar{x} \pm t_{0.975,\,n-1}\, s/\sqrt{n}$:
 
-```{webr}
+```{r}
 #| label: fig-barras-ic
+#| fig-cap: "Masa media por especie y sexo con su intervalo de confianza del 95 %. Los puntos con barras de error son más informativos que barras que parten desde cero cuando lo que importa es comparar diferencias."
 #| fig-height: 3.4
+resumen <- penguins |>
+  drop_na(body_mass_g, sex) |>
+  group_by(species, sex) |>
+  summarise(n = n(), media = mean(body_mass_g), ee = sd(body_mass_g) / sqrt(n),
+            ic = qt(0.975, n - 1) * ee, .groups = "drop")
+
+ggplot(resumen, aes(species, media, colour = sex)) +
+  geom_pointrange(aes(ymin = media - ic, ymax = media + ic),
+                  position = position_dodge(width = 0.4), size = 0.7) +
+  scale_colour_manual(values = c(female = "#e76f51", male = "#264653"),
+                      labels = c("Hembra", "Macho"), name = NULL) +
+  labs(x = NULL, y = "Masa corporal (g)")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 resumen <- penguins |>
@@ -192,18 +360,56 @@ ggplot(resumen, aes(species, media, colour = sex)) +
   labs(x = NULL, y = "Masa corporal (g)")
 ```
 
-::: {.pie-live}
-Masa media por especie y sexo con su intervalo de confianza del 95 %. Los puntos con barras de error son más informativos que barras que parten desde cero cuando lo que importa es comparar diferencias.
+```{webr}
+#| exercise: ej-fig-barras-ic
+#| envir: global
+#| warning: false
+#| fig-height: 3.4
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-barras-ic"}
+```{webr}
+#| exercise: ej-fig-barras-ic
+#| solution: true
+resumen <- penguins |>
+  drop_na(body_mass_g, sex) |>
+  group_by(species, sex) |>
+  summarise(n = n(), media = mean(body_mass_g), ee = sd(body_mass_g) / sqrt(n),
+            ic = qt(0.975, n - 1) * ee, .groups = "drop")
+
+ggplot(resumen, aes(species, media, colour = sex)) +
+  geom_pointrange(aes(ymin = media - ic, ymax = media + ic),
+                  position = position_dodge(width = 0.4), size = 0.7) +
+  scale_colour_manual(values = c(female = "#e76f51", male = "#264653"),
+                      labels = c("Hembra", "Macho"), name = NULL) +
+  labs(x = NULL, y = "Masa corporal (g)")
+```
 :::
+
 
 ### Relaciones y ajustes
 
 `geom_smooth()` agrega una curva de tendencia. Con `method = "lm"` se ajusta un modelo lineal (o polinomial con `formula`) y con `method = "loess"` una curva local flexible.
 
-```{webr}
+```{r}
 #| label: fig-ajustes
+#| fig-cap: "Tres ajustes sobre los mismos datos: recta, polinomio de grado 2 y LOESS. La banda gris es el intervalo de confianza del 95 % de la curva."
 #| fig-height: 3.4
 #| fig-width: 10
+n <- 80
+sim <- tibble(x = runif(n, 0, 10), y = 3 + 2 * x - 0.22 * x^2 + rnorm(n, sd = 1.2))
+
+base <- ggplot(sim, aes(x, y)) + geom_point(alpha = 0.6, colour = "grey30")
+
+(base + geom_smooth(method = "lm", colour = "#e76f51", fill = "#e76f51", alpha = 0.2) + labs(title = "Recta")) |
+(base + geom_smooth(method = "lm", formula = y ~ poly(x, 2), colour = "#2a9d8f", fill = "#2a9d8f", alpha = 0.2) + labs(title = "Polinomio grado 2")) |
+(base + geom_smooth(method = "loess", formula = y ~ x, colour = "#264653", fill = "#264653", alpha = 0.2) + labs(title = "LOESS"))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 n <- 80
@@ -216,9 +422,31 @@ base <- ggplot(sim, aes(x, y)) + geom_point(alpha = 0.6, colour = "grey30")
 (base + geom_smooth(method = "loess", formula = y ~ x, colour = "#264653", fill = "#264653", alpha = 0.2) + labs(title = "LOESS"))
 ```
 
-::: {.pie-live}
-Tres ajustes sobre los mismos datos: recta, polinomio de grado 2 y LOESS. La banda gris es el intervalo de confianza del 95 % de la curva.
+```{webr}
+#| exercise: ej-fig-ajustes
+#| envir: global
+#| warning: false
+#| fig-height: 3.4
+#| fig-width: 10
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-ajustes"}
+```{webr}
+#| exercise: ej-fig-ajustes
+#| solution: true
+n <- 80
+sim <- tibble(x = runif(n, 0, 10), y = 3 + 2 * x - 0.22 * x^2 + rnorm(n, sd = 1.2))
+
+base <- ggplot(sim, aes(x, y)) + geom_point(alpha = 0.6, colour = "grey30")
+
+(base + geom_smooth(method = "lm", colour = "#e76f51", fill = "#e76f51", alpha = 0.2) + labs(title = "Recta")) |
+(base + geom_smooth(method = "lm", formula = y ~ poly(x, 2), colour = "#2a9d8f", fill = "#2a9d8f", alpha = 0.2) + labs(title = "Polinomio grado 2")) |
+(base + geom_smooth(method = "loess", formula = y ~ x, colour = "#264653", fill = "#264653", alpha = 0.2) + labs(title = "LOESS"))
+```
 :::
+
 
 Cuando la relación se ve curva, una recta subestima el patrón; el polinomio de grado 2 lo captura con solo un parámetro adicional. Un grado demasiado alto **sobreajusta**: sigue el ruido y predice mal datos nuevos.
 
@@ -232,10 +460,37 @@ El color es la estética más poderosa y la más mal usada. Tres reglas práctic
 
 Además, cerca del 8 % de los hombres tiene alguna forma de daltonismo, por lo que debes evitar depender solo de rojo-verde. Las paletas `viridis` y `Okabe-Ito` están diseñadas para ser distinguibles.
 
-```{webr}
+```{r}
 #| label: fig-color
+#| fig-cap: "Tres tipos de paleta: cualitativa (Okabe-Ito), secuencial (viridis) y divergente (RdBu)."
 #| fig-height: 3
 #| fig-width: 10
+okabe <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")
+
+cual <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species)) +
+  geom_point(alpha = 0.7) +
+  scale_colour_manual(values = okabe[c(2, 6, 3)], name = NULL) +
+  labs(title = "Cualitativa", x = "Aleta (mm)", y = "Masa (g)") +
+  theme(legend.position = "bottom")
+
+secu <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = bill_length_mm)) +
+  geom_point(alpha = 0.8) +
+  scale_colour_viridis_c(name = "Pico (mm)") +
+  labs(title = "Secuencial", x = "Aleta (mm)", y = NULL) +
+  theme(legend.position = "bottom")
+
+dive <- pd |> mutate(z = as.numeric(scale(body_mass_g))) |>
+  ggplot(aes(flipper_length_mm, body_mass_g, colour = z)) +
+  geom_point(alpha = 0.8) +
+  scale_colour_distiller(palette = "RdBu", limits = c(-3, 3), direction = 1, name = "Puntaje z") +
+  labs(title = "Divergente", x = "Aleta (mm)", y = NULL) +
+  theme(legend.position = "bottom")
+
+cual | secu | dive
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 okabe <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")
@@ -262,17 +517,69 @@ dive <- pd |> mutate(z = as.numeric(scale(body_mass_g))) |>
 cual | secu | dive
 ```
 
-::: {.pie-live}
-Tres tipos de paleta: cualitativa (Okabe-Ito), secuencial (viridis) y divergente (RdBu).
+```{webr}
+#| exercise: ej-fig-color
+#| envir: global
+#| warning: false
+#| fig-height: 3
+#| fig-width: 10
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-color"}
+```{webr}
+#| exercise: ej-fig-color
+#| solution: true
+okabe <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")
+
+cual <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species)) +
+  geom_point(alpha = 0.7) +
+  scale_colour_manual(values = okabe[c(2, 6, 3)], name = NULL) +
+  labs(title = "Cualitativa", x = "Aleta (mm)", y = "Masa (g)") +
+  theme(legend.position = "bottom")
+
+secu <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = bill_length_mm)) +
+  geom_point(alpha = 0.8) +
+  scale_colour_viridis_c(name = "Pico (mm)") +
+  labs(title = "Secuencial", x = "Aleta (mm)", y = NULL) +
+  theme(legend.position = "bottom")
+
+dive <- pd |> mutate(z = as.numeric(scale(body_mass_g))) |>
+  ggplot(aes(flipper_length_mm, body_mass_g, colour = z)) +
+  geom_point(alpha = 0.8) +
+  scale_colour_distiller(palette = "RdBu", limits = c(-3, 3), direction = 1, name = "Puntaje z") +
+  labs(title = "Divergente", x = "Aleta (mm)", y = NULL) +
+  theme(legend.position = "bottom")
+
+cual | secu | dive
+```
 :::
+
 
 ## 4. Series de tiempo y anomalías
 
 Las series temporales se grafican con `geom_line()`. Un caso frecuente en ciencias del clima es resaltar las **anomalías** positivas y negativas respecto a una referencia, como en los índices de El Niño. Simulamos un índice mensual con un ciclo de unos 4 años:
 
-```{webr}
+```{r}
 #| label: fig-anomalias
+#| fig-cap: "Índice climático simulado con anomalías positivas (rojo) y negativas (azul). Rellenar por encima y por debajo de cero facilita leer las fases del ciclo."
 #| fig-height: 3
+meses <- seq(as.Date("2000-01-01"), by = "month", length.out = 240)
+indice <- 1.1 * sin(2 * pi * (1:240) / 48) + arima.sim(list(ar = 0.8), n = 240, sd = 0.35)
+
+serie <- tibble(fecha = meses, indice = as.numeric(indice)) |>
+  mutate(positivo = pmax(indice, 0), negativo = pmin(indice, 0))
+
+ggplot(serie, aes(fecha)) +
+  geom_ribbon(aes(ymin = 0, ymax = positivo), fill = "#d1495b") +
+  geom_ribbon(aes(ymin = negativo, ymax = 0), fill = "#2e6fa7") +
+  geom_hline(yintercept = 0, linewidth = 0.3) +
+  labs(x = NULL, y = "Anomalía")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 meses <- seq(as.Date("2000-01-01"), by = "month", length.out = 240)
@@ -288,20 +595,43 @@ ggplot(serie, aes(fecha)) +
   labs(x = NULL, y = "Anomalía")
 ```
 
-::: {.pie-live}
-Índice climático simulado con anomalías positivas (rojo) y negativas (azul). Rellenar por encima y por debajo de cero facilita leer las fases del ciclo.
+```{webr}
+#| exercise: ej-fig-anomalias
+#| envir: global
+#| warning: false
+#| fig-height: 3
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-anomalias"}
+```{webr}
+#| exercise: ej-fig-anomalias
+#| solution: true
+meses <- seq(as.Date("2000-01-01"), by = "month", length.out = 240)
+indice <- 1.1 * sin(2 * pi * (1:240) / 48) + arima.sim(list(ar = 0.8), n = 240, sd = 0.35)
+
+serie <- tibble(fecha = meses, indice = as.numeric(indice)) |>
+  mutate(positivo = pmax(indice, 0), negativo = pmin(indice, 0))
+
+ggplot(serie, aes(fecha)) +
+  geom_ribbon(aes(ymin = 0, ymax = positivo), fill = "#d1495b") +
+  geom_ribbon(aes(ymin = negativo, ymax = 0), fill = "#2e6fa7") +
+  geom_hline(yintercept = 0, linewidth = 0.3) +
+  labs(x = NULL, y = "Anomalía")
+```
 :::
+
 
 ::: {.callout-warning}
 ## Evita los ejes secundarios
 Dos series con escalas distintas en un mismo gráfico (eje y izquierdo y derecho) pueden sugerir correlaciones falsas porque quien dibuja controla la escala de cada eje. Es preferible **dos paneles con el mismo eje x**, uno encima del otro.
 :::
 
-```{webr}
+```{r}
 #| label: fig-dos-paneles
+#| fig-cap: "Dos series con unidades distintas en paneles apilados que comparten el eje del tiempo."
 #| fig-height: 4
-#| autorun: true
-#| warning: false
 economics |>
   filter(date >= as.Date("2000-01-01")) |>
   select(date, `Desempleo (miles)` = unemploy, `Ahorro personal (%)` = psavert) |>
@@ -312,17 +642,53 @@ economics |>
   labs(x = NULL, y = NULL)
 ```
 
-::: {.pie-live}
-Dos series con unidades distintas en paneles apilados que comparten el eje del tiempo.
+```{webr}
+#| exercise: ej-fig-dos-paneles
+#| envir: global
+#| warning: false
+#| fig-height: 4
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-dos-paneles"}
+```{webr}
+#| exercise: ej-fig-dos-paneles
+#| solution: true
+economics |>
+  filter(date >= as.Date("2000-01-01")) |>
+  select(date, `Desempleo (miles)` = unemploy, `Ahorro personal (%)` = psavert) |>
+  pivot_longer(-date) |>
+  ggplot(aes(date, value)) +
+  geom_line(colour = "#264653") +
+  facet_wrap(~ name, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = NULL)
+```
 :::
+
 
 ## 5. Facetas y paneles
 
 Las **facetas** repiten el mismo gráfico para cada nivel de una variable, lo que compara subgrupos sin sobrecargar un solo panel:
 
-```{webr}
+```{r}
 #| label: fig-facetas
+#| fig-cap: "Relación entre el largo del pico y su profundidad, por especie y sexo. Dentro de cada especie la relación es positiva; si se mezclaran las tres especies en una sola recta parecería negativa (paradoja de Simpson)."
 #| fig-height: 3.8
+pd2 <- drop_na(penguins, sex)
+
+ggplot(pd2, aes(bill_length_mm, bill_depth_mm)) +
+  geom_point(aes(colour = sex), alpha = 0.7) +
+  geom_smooth(method = "lm", se = FALSE, colour = "black", linewidth = 0.6) +
+  facet_wrap(~ species) +
+  scale_colour_manual(values = c(female = "#e76f51", male = "#264653"),
+                      labels = c("Hembra", "Macho"), name = NULL) +
+  labs(x = "Largo del pico (mm)", y = "Profundidad del pico (mm)") +
+  theme(legend.position = "bottom")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 pd2 <- drop_na(penguins, sex)
@@ -337,9 +703,32 @@ ggplot(pd2, aes(bill_length_mm, bill_depth_mm)) +
   theme(legend.position = "bottom")
 ```
 
-::: {.pie-live}
-Relación entre el largo del pico y su profundidad, por especie y sexo. Dentro de cada especie la relación es positiva; si se mezclaran las tres especies en una sola recta parecería negativa (paradoja de Simpson).
+```{webr}
+#| exercise: ej-fig-facetas
+#| envir: global
+#| warning: false
+#| fig-height: 3.8
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-facetas"}
+```{webr}
+#| exercise: ej-fig-facetas
+#| solution: true
+pd2 <- drop_na(penguins, sex)
+
+ggplot(pd2, aes(bill_length_mm, bill_depth_mm)) +
+  geom_point(aes(colour = sex), alpha = 0.7) +
+  geom_smooth(method = "lm", se = FALSE, colour = "black", linewidth = 0.6) +
+  facet_wrap(~ species) +
+  scale_colour_manual(values = c(female = "#e76f51", male = "#264653"),
+                      labels = c("Hembra", "Macho"), name = NULL) +
+  labs(x = "Largo del pico (mm)", y = "Profundidad del pico (mm)") +
+  theme(legend.position = "bottom")
+```
 :::
+
 
 Para combinar **gráficos distintos** en una figura usa `patchwork`: `a | b` los pone lado a lado, `a / b` uno encima del otro y `plot_annotation()` agrega títulos y letras de panel. Ya lo hemos usado en este cuaderno.
 
@@ -347,11 +736,10 @@ Para combinar **gráficos distintos** en una figura usa `patchwork`: `a | b` los
 
 La mayoría de los retoques finales se hacen con `labs()`, las escalas y `theme()`:
 
-```{webr}
+```{r}
 #| label: fig-leyendas
+#| fig-cap: "Personalización de leyenda, ejes y títulos."
 #| fig-height: 3.8
-#| autorun: true
-#| warning: false
 ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species, shape = species)) +
   geom_point(size = 2, alpha = 0.75) +
   scale_colour_manual(values = okabe[c(2, 6, 3)], name = "Especie") +
@@ -368,9 +756,36 @@ ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species, shape = species
         plot.title = element_text(face = "bold"))
 ```
 
-::: {.pie-live}
-Personalización de leyenda, ejes y títulos.
+```{webr}
+#| exercise: ej-fig-leyendas
+#| envir: global
+#| warning: false
+#| fig-height: 3.8
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-leyendas"}
+```{webr}
+#| exercise: ej-fig-leyendas
+#| solution: true
+ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species, shape = species)) +
+  geom_point(size = 2, alpha = 0.75) +
+  scale_colour_manual(values = okabe[c(2, 6, 3)], name = "Especie") +
+  scale_shape_manual(values = c(16, 17, 15), name = "Especie") +   # misma "name" => leyenda única
+  scale_y_continuous(labels = label_number(big.mark = ".", decimal.mark = ","),
+                     breaks = seq(3000, 6000, by = 1000)) +
+  labs(title = "Los pingüinos Gentoo son más grandes",
+       subtitle = "Masa corporal según el largo de la aleta",
+       x = "Largo de la aleta (mm)", y = "Masa corporal (g)",
+       caption = "Fuente: Horst, Hill y Gorman (2020), paquete palmerpenguins") +
+  guides(colour = guide_legend(nrow = 1)) +
+  theme(legend.position = "top",
+        legend.justification = "left",
+        plot.title = element_text(face = "bold"))
+```
 :::
+
 
 Elementos útiles de `theme()`: `legend.position` (`"top"`, `"bottom"`, `"none"` o coordenadas), `axis.text.x = element_text(angle = 45, hjust = 1)` para etiquetas largas, `panel.grid`, `text = element_text(family = ...)`. Para reordenar categorías usa `fct_reorder()` (Módulo 2).
 
@@ -391,8 +806,20 @@ Para revistas usa formato **vectorial** (PDF o SVG) si es posible, o PNG a 300 d
 
 `plotly::ggplotly()` convierte un gráfico de `ggplot2` en una versión interactiva (zoom, información al pasar el mouse). Es útil en páginas web como esta, aunque no en artículos impresos.
 
-```{webr}
+```{r}
 #| label: plotly
+library(plotly)
+g <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species,
+                    text = paste0("Isla: ", island, "<br>Sexo: ", sex))) +
+  geom_point(alpha = 0.7) +
+  scale_colour_manual(values = okabe[c(2, 6, 3)]) +
+  labs(x = "Aleta (mm)", y = "Masa (g)", colour = NULL)
+
+ggplotly(g, tooltip = c("x", "y", "text"))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 library(plotly)
@@ -405,6 +832,30 @@ g <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species,
 ggplotly(g, tooltip = c("x", "y", "text"))
 ```
 
+```{webr}
+#| exercise: ej-plotly
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-plotly"}
+```{webr}
+#| exercise: ej-plotly
+#| solution: true
+library(plotly)
+g <- ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species,
+                    text = paste0("Isla: ", island, "<br>Sexo: ", sex))) +
+  geom_point(alpha = 0.7) +
+  scale_colour_manual(values = okabe[c(2, 6, 3)]) +
+  labs(x = "Aleta (mm)", y = "Masa (g)", colour = NULL)
+
+ggplotly(g, tooltip = c("x", "y", "text"))
+```
+:::
+
+
 ## Ejercicios
 
 1. **Capas.** Con `penguins`, haz un diagrama de dispersión del largo del pico (`bill_length_mm`) contra su profundidad (`bill_depth_mm`), coloreando por especie y con una recta de ajuste **global** (en negro) y una recta por especie.
@@ -413,14 +864,20 @@ ggplotly(g, tooltip = c("x", "y", "text"))
 4. **Facetas.** Grafica `mpg` (`displ` contra `hwy`) con una faceta por clase de vehículo (`class`) y ordena los paneles por la mediana de `hwy`.
 5. **Series.** Con `economics`, grafica el desempleo (`unemploy`) y sombrea los años de recesión (2008–2009) con `annotate("rect", ...)`.
 
+```{webr}
+#| exercise: ej-libre
+#| envir: global
+#| warning: false
+# Resuelve aquí los ejercicios.
+
+```
+
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{webr}
+```{r}
 #| label: soluciones
 #| fig-height: 3.4
-#| autorun: true
-#| warning: false
 # 1
 ggplot(pd, aes(bill_length_mm, bill_depth_mm)) +
   geom_point(aes(colour = species), alpha = 0.6) +

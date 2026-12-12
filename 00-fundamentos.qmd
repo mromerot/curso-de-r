@@ -39,10 +39,8 @@ Al terminar este cuaderno podrás:
 4. Buscar ayuda e instalar paquetes.
 5. Escribir código legible siguiendo una guía de estilo.
 
-```{webr}
+```{r}
 #| label: paquetes
-#| autorun: true
-#| warning: false
 library(ggplot2)
 ```
 
@@ -50,10 +48,8 @@ library(ggplot2)
 
 R evalúa expresiones y muestra el resultado. Los operadores aritméticos son `+`, `-`, `*`, `/`, `^` (potencia), `%%` (residuo) y `%/%` (división entera).
 
-```{webr}
+```{r}
 #| label: calculadora
-#| autorun: true
-#| warning: false
 3 + 8
 6 * 98
 sqrt(200)
@@ -62,16 +58,64 @@ sqrt(200)
 2^10
 ```
 
+```{webr}
+#| exercise: ej-calculadora
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-calculadora"}
+```{webr}
+#| exercise: ej-calculadora
+#| solution: true
+3 + 8
+6 * 98
+sqrt(200)
+17 %% 5      # residuo de 17 entre 5
+17 %/% 5     # división entera
+2^10
+```
+:::
+
+
 Para guardar un resultado se usa el operador de asignación `<-` (atajo en RStudio: `Alt` + `-`):
 
-```{webr}
+```{r}
 #| label: asignacion
+radio <- 4
+area <- pi * radio^2
+area
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 radio <- 4
 area <- pi * radio^2
 area
 ```
+
+```{webr}
+#| exercise: ej-asignacion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-asignacion"}
+```{webr}
+#| exercise: ej-asignacion
+#| solution: true
+radio <- 4
+area <- pi * radio^2
+area
+```
+:::
+
 
 ::: {.callout-tip}
 ## Consejo
@@ -91,8 +135,20 @@ En R casi todo es un **vector**: una colección ordenada de elementos del **mism
 
 Se crean con la función `c()` (de *combine*):
 
-```{webr}
+```{r}
 #| label: vectores
+v_num  <- c(3, 9, 81)
+v_text <- c("alef", "bet", "gimel")   # el texto siempre va entre comillas
+v_bool <- c(TRUE, FALSE, TRUE)
+
+class(v_num)
+class(v_text)
+class(v_bool)
+length(v_num)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 v_num  <- c(3, 9, 81)
@@ -105,20 +161,68 @@ class(v_bool)
 length(v_num)
 ```
 
+```{webr}
+#| exercise: ej-vectores
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-vectores"}
+```{webr}
+#| exercise: ej-vectores
+#| solution: true
+v_num  <- c(3, 9, 81)
+v_text <- c("alef", "bet", "gimel")   # el texto siempre va entre comillas
+v_bool <- c(TRUE, FALSE, TRUE)
+
+class(v_num)
+class(v_text)
+class(v_bool)
+length(v_num)
+```
+:::
+
+
 Si mezclas tipos, R los convierte al más general (*coerción*): lógico → numérico → texto.
 
-```{webr}
+```{r}
 #| label: coercion
-#| autorun: true
-#| warning: false
 c(1, TRUE, FALSE)      # lógico pasa a numérico
 c(1, "a", TRUE)        # todo pasa a texto
 ```
 
+```{webr}
+#| exercise: ej-coercion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-coercion"}
+```{webr}
+#| exercise: ej-coercion
+#| solution: true
+c(1, TRUE, FALSE)      # lógico pasa a numérico
+c(1, "a", TRUE)        # todo pasa a texto
+```
+:::
+
+
 Un vector puede tener **nombres**, lo que lo vuelve parecido a un diccionario:
 
-```{webr}
+```{r}
 #| label: vector-nombrado
+prendas <- c(zapatos = "mocasines", gorra = "Yankees", camisa = "blanca")
+prendas
+names(prendas)
+prendas["gorra"]
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 prendas <- c(zapatos = "mocasines", gorra = "Yankees", camisa = "blanca")
@@ -127,12 +231,42 @@ names(prendas)
 prendas["gorra"]
 ```
 
+```{webr}
+#| exercise: ej-vector-nombrado
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-vector-nombrado"}
+```{webr}
+#| exercise: ej-vector-nombrado
+#| solution: true
+prendas <- c(zapatos = "mocasines", gorra = "Yankees", camisa = "blanca")
+prendas
+names(prendas)
+prendas["gorra"]
+```
+:::
+
+
 ### Operaciones vectorizadas
 
 Las operaciones se aplican **elemento a elemento**, sin necesidad de bucles. Esta idea, llamada *vectorización*, es la que hace que R sea rápido y conciso:
 
-```{webr}
+```{r}
 #| label: vectorizacion
+x <- 1:10                # secuencia del 1 al 10
+x * 2
+x^2
+sum(x); mean(x); sd(x)
+seq(0, 1, by = 0.25)
+rep(c("a", "b"), times = 3)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 x <- 1:10                # secuencia del 1 al 10
@@ -144,8 +278,44 @@ rep(c("a", "b"), times = 3)
 ```
 
 ```{webr}
+#| exercise: ej-vectorizacion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-vectorizacion"}
+```{webr}
+#| exercise: ej-vectorizacion
+#| solution: true
+x <- 1:10                # secuencia del 1 al 10
+x * 2
+x^2
+sum(x); mean(x); sd(x)
+seq(0, 1, by = 0.25)
+rep(c("a", "b"), times = 3)
+```
+:::
+
+
+```{r}
 #| label: fig-vectorizacion
+#| fig-cap: "Una sola línea de código vectorizado genera 200 puntos de una función. No hizo falta un bucle."
 #| fig-height: 3.2
+x <- seq(0, 4 * pi, length.out = 200)
+datos <- data.frame(x = x, seno = sin(x), amortiguada = exp(-x / 5) * sin(x))
+
+ggplot(datos, aes(x)) +
+  geom_line(aes(y = seno, colour = "sin(x)")) +
+  geom_line(aes(y = amortiguada, colour = "exp(-x/5) sin(x)")) +
+  scale_colour_manual(values = c("#e76f51", "#2a9d8f"), name = NULL) +
+  labs(x = "x", y = "f(x)") +
+  theme_minimal(base_size = 12)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 x <- seq(0, 4 * pi, length.out = 200)
@@ -159,16 +329,49 @@ ggplot(datos, aes(x)) +
   theme_minimal(base_size = 12)
 ```
 
-::: {.pie-live}
-Una sola línea de código vectorizado genera 200 puntos de una función. No hizo falta un bucle.
+```{webr}
+#| exercise: ej-fig-vectorizacion
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-vectorizacion"}
+```{webr}
+#| exercise: ej-fig-vectorizacion
+#| solution: true
+x <- seq(0, 4 * pi, length.out = 200)
+datos <- data.frame(x = x, seno = sin(x), amortiguada = exp(-x / 5) * sin(x))
+
+ggplot(datos, aes(x)) +
+  geom_line(aes(y = seno, colour = "sin(x)")) +
+  geom_line(aes(y = amortiguada, colour = "exp(-x/5) sin(x)")) +
+  scale_colour_manual(values = c("#e76f51", "#2a9d8f"), name = NULL) +
+  labs(x = "x", y = "f(x)") +
+  theme_minimal(base_size = 12)
+```
 :::
+
 
 ### Indexación
 
 Para extraer elementos se usan corchetes `[ ]` con tres opciones: posiciones, un vector lógico o nombres.
 
-```{webr}
+```{r}
 #| label: indexacion
+animales <- c("Elefante", "Jirafa", "Burro", "Caballo", "Cebra")
+
+animales[2]            # una posición
+animales[c(1, 3)]      # varias posiciones
+animales[-1]           # todo menos el primero
+animales[2:4]          # un rango
+animales[nchar(animales) > 5]   # con una condición lógica
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 animales <- c("Elefante", "Jirafa", "Burro", "Caballo", "Cebra")
@@ -180,12 +383,47 @@ animales[2:4]          # un rango
 animales[nchar(animales) > 5]   # con una condición lógica
 ```
 
+```{webr}
+#| exercise: ej-indexacion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-indexacion"}
+```{webr}
+#| exercise: ej-indexacion
+#| solution: true
+animales <- c("Elefante", "Jirafa", "Burro", "Caballo", "Cebra")
+
+animales[2]            # una posición
+animales[c(1, 3)]      # varias posiciones
+animales[-1]           # todo menos el primero
+animales[2:4]          # un rango
+animales[nchar(animales) > 5]   # con una condición lógica
+```
+:::
+
+
 ## 3. Comparaciones y lógica
 
 Las comparaciones (`<`, `>`, `<=`, `>=`, `==`, `!=`) devuelven vectores lógicos. Se combinan con `&` (y), `|` (o) y `!` (no).
 
-```{webr}
+```{r}
 #| label: comparaciones
+edades <- c(12, 25, 37, 8, 64, 19)
+
+edades > 18
+edades > 18 & edades < 40
+edades[edades > 18]
+which(edades > 18)          # posiciones donde se cumple
+any(edades > 60); all(edades > 5)
+sum(edades > 18)            # TRUE cuenta como 1
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 edades <- c(12, 25, 37, 8, 64, 19)
@@ -198,6 +436,30 @@ any(edades > 60); all(edades > 5)
 sum(edades > 18)            # TRUE cuenta como 1
 ```
 
+```{webr}
+#| exercise: ej-comparaciones
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-comparaciones"}
+```{webr}
+#| exercise: ej-comparaciones
+#| solution: true
+edades <- c(12, 25, 37, 8, 64, 19)
+
+edades > 18
+edades > 18 & edades < 40
+edades[edades > 18]
+which(edades > 18)          # posiciones donde se cumple
+any(edades > 60); all(edades > 5)
+sum(edades > 18)            # TRUE cuenta como 1
+```
+:::
+
+
 ::: {.callout-warning}
 ## Error frecuente
 Para comparar igualdad se usa `==`, no `=`. Además, con números decimales evita `==`: `0.1 + 0.2 == 0.3` es `FALSE` por errores de redondeo. Usa `isTRUE(all.equal(0.1 + 0.2, 0.3))`.
@@ -207,8 +469,18 @@ Para comparar igualdad se usa `==`, no `=`. Además, con números decimales evit
 
 Un dato ausente se representa con `NA`. Casi cualquier operación con `NA` da `NA`, así que hay que decirle a R cómo tratarlo:
 
-```{webr}
+```{r}
 #| label: na
+temperatura <- c(21.5, 23.1, NA, 22.8, NA, 24.0)
+
+mean(temperatura)                   # NA
+mean(temperatura, na.rm = TRUE)     # ignora los faltantes
+is.na(temperatura)
+sum(is.na(temperatura))             # cuántos faltan
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 temperatura <- c(21.5, 23.1, NA, 22.8, NA, 24.0)
@@ -219,12 +491,45 @@ is.na(temperatura)
 sum(is.na(temperatura))             # cuántos faltan
 ```
 
+```{webr}
+#| exercise: ej-na
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-na"}
+```{webr}
+#| exercise: ej-na
+#| solution: true
+temperatura <- c(21.5, 23.1, NA, 22.8, NA, 24.0)
+
+mean(temperatura)                   # NA
+mean(temperatura, na.rm = TRUE)     # ignora los faltantes
+is.na(temperatura)
+sum(is.na(temperatura))             # cuántos faltan
+```
+:::
+
+
 ## 4. Matrices
 
 Una **matriz** es un vector con dos dimensiones (filas y columnas) y elementos del mismo tipo.
 
-```{webr}
+```{r}
 #| label: matrices
+M <- matrix(1:12, nrow = 3, ncol = 4)
+M
+
+M_fila <- matrix(1:12, nrow = 3, byrow = TRUE)   # se llena por filas
+M_fila
+
+dim(M); nrow(M); ncol(M)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 M <- matrix(1:12, nrow = 3, ncol = 4)
@@ -236,10 +541,47 @@ M_fila
 dim(M); nrow(M); ncol(M)
 ```
 
+```{webr}
+#| exercise: ej-matrices
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-matrices"}
+```{webr}
+#| exercise: ej-matrices
+#| solution: true
+M <- matrix(1:12, nrow = 3, ncol = 4)
+M
+
+M_fila <- matrix(1:12, nrow = 3, byrow = TRUE)   # se llena por filas
+M_fila
+
+dim(M); nrow(M); ncol(M)
+```
+:::
+
+
 Se pueden nombrar filas y columnas y luego indexar por posición o por nombre con `[fila, columna]`:
 
-```{webr}
+```{r}
 #| label: subconjuntos-matriz
+precipitacion <- matrix(c(120, 98, 45, 60, 150, 110, 70, 80, 130, 105, 55, 65),
+                        nrow = 3, byrow = TRUE,
+                        dimnames = list(estacion = c("Norte", "Centro", "Sur"),
+                                        trimestre = c("T1", "T2", "T3", "T4")))
+precipitacion
+
+precipitacion["Centro", "T2"]      # un valor
+precipitacion["Sur", ]             # una fila completa
+precipitacion[, c("T1", "T4")]     # dos columnas
+precipitacion[precipitacion > 100] # valores mayores a 100
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 precipitacion <- matrix(c(120, 98, 45, 60, 150, 110, 70, 80, 130, 105, 55, 65),
@@ -254,23 +596,80 @@ precipitacion[, c("T1", "T4")]     # dos columnas
 precipitacion[precipitacion > 100] # valores mayores a 100
 ```
 
+```{webr}
+#| exercise: ej-subconjuntos-matriz
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-subconjuntos-matriz"}
+```{webr}
+#| exercise: ej-subconjuntos-matriz
+#| solution: true
+precipitacion <- matrix(c(120, 98, 45, 60, 150, 110, 70, 80, 130, 105, 55, 65),
+                        nrow = 3, byrow = TRUE,
+                        dimnames = list(estacion = c("Norte", "Centro", "Sur"),
+                                        trimestre = c("T1", "T2", "T3", "T4")))
+precipitacion
+
+precipitacion["Centro", "T2"]      # un valor
+precipitacion["Sur", ]             # una fila completa
+precipitacion[, c("T1", "T4")]     # dos columnas
+precipitacion[precipitacion > 100] # valores mayores a 100
+```
+:::
+
+
 Las sumas y promedios por fila o columna se calculan con `rowSums()`, `colMeans()` y afines, o con `apply()`:
 
-```{webr}
+```{r}
 #| label: resumen-matriz
-#| autorun: true
-#| warning: false
 rowSums(precipitacion)
 colMeans(precipitacion)
 apply(precipitacion, MARGIN = 1, FUN = max)   # máximo por fila
 ```
 
+```{webr}
+#| exercise: ej-resumen-matriz
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-resumen-matriz"}
+```{webr}
+#| exercise: ej-resumen-matriz
+#| solution: true
+rowSums(precipitacion)
+colMeans(precipitacion)
+apply(precipitacion, MARGIN = 1, FUN = max)   # máximo por fila
+```
+:::
+
+
 ### Aritmética de matrices
 
 Los operadores `+`, `-`, `*` actúan **elemento a elemento**. El producto matricial se escribe con `%*%`.
 
-```{webr}
+```{r}
 #| label: aritmetica-matrices
+A <- matrix(c(2, 1, 1, 3), 2)
+B <- matrix(c(1, 0, 4, 2), 2)
+
+A * B          # elemento a elemento
+A %*% B        # producto matricial
+t(A)           # traspuesta
+solve(A)       # inversa
+A %*% solve(A) # da la identidad
+diag(2)        # matriz identidad
+det(A)         # determinante
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 A <- matrix(c(2, 1, 1, 3), 2)
@@ -285,15 +684,65 @@ diag(2)        # matriz identidad
 det(A)         # determinante
 ```
 
+```{webr}
+#| exercise: ej-aritmetica-matrices
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-aritmetica-matrices"}
+```{webr}
+#| exercise: ej-aritmetica-matrices
+#| solution: true
+A <- matrix(c(2, 1, 1, 3), 2)
+B <- matrix(c(1, 0, 4, 2), 2)
+
+A * B          # elemento a elemento
+A %*% B        # producto matricial
+t(A)           # traspuesta
+solve(A)       # inversa
+A %*% solve(A) # da la identidad
+diag(2)        # matriz identidad
+det(A)         # determinante
+```
+:::
+
+
 Un sistema de ecuaciones $A\mathbf{x} = \mathbf{b}$ se resuelve con `solve(A, b)`:
 
-```{webr}
+```{r}
 #| label: sistema
+b <- c(5, 10)
+solve(A, b)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 b <- c(5, 10)
 solve(A, b)
 ```
+
+```{webr}
+#| exercise: ej-sistema
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-sistema"}
+```{webr}
+#| exercise: ej-sistema
+#| solution: true
+b <- c(5, 10)
+solve(A, b)
+```
+:::
+
 
 ## 5. Ayuda, paquetes y estilo
 
@@ -351,13 +800,19 @@ Sobre las rutas: crea un **proyecto de RStudio** (`.Rproj`) por cada análisis; 
 3. **Matrices.** Construye una matriz de 3 × 3 con los números del 1 al 9 llenada por filas. Extrae la diagonal y calcula la suma de cada columna.
 4. **Sistema lineal.** Resuelve $2x + y = 5$, $x + 3y = 10$ con `solve()` y comprueba la solución multiplicando.
 
+```{webr}
+#| exercise: ej-libre
+#| envir: global
+#| warning: false
+# Resuelve aquí los ejercicios.
+
+```
+
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{webr}
+```{r}
 #| label: soluciones
-#| autorun: true
-#| warning: false
 edades <- c(12, 25, 37, 8, 64, 19)
 promedio <- mean(edades)
 edades[edades > promedio]

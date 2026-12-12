@@ -41,8 +41,19 @@ Al terminar este cuaderno podrás:
 3. **Proyectar una población** estructurada por edades con una **matriz de Leslie**, y calcular su tasa de crecimiento y su análisis de sensibilidad.
 4. Organizar un **proyecto reproducible** con carpetas, `renv`, Git y GitHub.
 
-```{webr}
+```{r}
 #| label: paquetes
+library(tidyverse)
+library(mgcv)
+library(rvest)
+library(patchwork)
+set.seed(2026)
+
+theme_set(theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank()))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 library(tidyverse)
@@ -53,6 +64,7 @@ set.seed(2026)
 
 theme_set(theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank()))
 ```
+
 
 # Proyecto 1. Agregar encuestas electorales
 
@@ -75,8 +87,39 @@ Como cada encuesta es ruidosa, la práctica estándar es **agregarlas**: promedi
 
 ## 1.2 Simular el conjunto de encuestas
 
-```{webr}
+```{r}
 #| label: sim-encuestas
+dias <- 120
+tendencia <- tibble(dia = 1:dias) |>
+  mutate(A = plogis(qlogis(0.34) + 0.006 * dia - 0.00003 * dia^2 * 5),
+         B = plogis(qlogis(0.30) - 0.004 * dia),
+         C = 0.18 + 0.0004 * dia) |>
+  mutate(across(A:C, \(x) x / (A + B + C)))              # las tres suman 1 (sin indecisos)
+
+encuestadoras <- tibble(casa = c("Alfa", "Beta", "Gamma", "Delta"),
+                        sesgo_A = c(0.02, -0.02, 0, 0.01))   # efecto encuestadora
+
+encuestas <- tibble(dia = sort(sample(1:dias, 60, replace = TRUE)),
+                    casa = sample(encuestadoras$casa, 60, replace = TRUE),
+                    n = sample(600:2000, 60, replace = TRUE)) |>
+  left_join(tendencia, by = "dia") |>
+  left_join(encuestadoras, by = "casa") |>
+  mutate(pA = pmin(pmax(A + sesgo_A, 0.05), 0.9),
+         x_A = rbinom(n(), n, pA),
+         x_B = rbinom(n(), n - x_A, B / (B + C)),
+         x_C = n - x_A - x_B,
+         fecha = as.Date("2026-03-01") + dia - 1)
+
+encuestas_largo <- encuestas |>
+  select(fecha, dia, casa, n, x_A, x_B, x_C) |>
+  pivot_longer(starts_with("x_"), names_to = "candidato", names_prefix = "x_", values_to = "votos") |>
+  mutate(prop = votos / n, ee = sqrt(prop * (1 - prop) / n))
+
+head(encuestas_largo, 6)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 dias <- 120
@@ -108,11 +151,66 @@ encuestas_largo <- encuestas |>
 head(encuestas_largo, 6)
 ```
 
+```{webr}
+#| exercise: ej-sim-encuestas
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-sim-encuestas"}
+```{webr}
+#| exercise: ej-sim-encuestas
+#| solution: true
+dias <- 120
+tendencia <- tibble(dia = 1:dias) |>
+  mutate(A = plogis(qlogis(0.34) + 0.006 * dia - 0.00003 * dia^2 * 5),
+         B = plogis(qlogis(0.30) - 0.004 * dia),
+         C = 0.18 + 0.0004 * dia) |>
+  mutate(across(A:C, \(x) x / (A + B + C)))              # las tres suman 1 (sin indecisos)
+
+encuestadoras <- tibble(casa = c("Alfa", "Beta", "Gamma", "Delta"),
+                        sesgo_A = c(0.02, -0.02, 0, 0.01))   # efecto encuestadora
+
+encuestas <- tibble(dia = sort(sample(1:dias, 60, replace = TRUE)),
+                    casa = sample(encuestadoras$casa, 60, replace = TRUE),
+                    n = sample(600:2000, 60, replace = TRUE)) |>
+  left_join(tendencia, by = "dia") |>
+  left_join(encuestadoras, by = "casa") |>
+  mutate(pA = pmin(pmax(A + sesgo_A, 0.05), 0.9),
+         x_A = rbinom(n(), n, pA),
+         x_B = rbinom(n(), n - x_A, B / (B + C)),
+         x_C = n - x_A - x_B,
+         fecha = as.Date("2026-03-01") + dia - 1)
+
+encuestas_largo <- encuestas |>
+  select(fecha, dia, casa, n, x_A, x_B, x_C) |>
+  pivot_longer(starts_with("x_"), names_to = "candidato", names_prefix = "x_", values_to = "votos") |>
+  mutate(prop = votos / n, ee = sqrt(prop * (1 - prop) / n))
+
+head(encuestas_largo, 6)
+```
+:::
+
+
 ## 1.3 Una encuesta y su intervalo
 
-```{webr}
+```{r}
 #| label: fig-una-encuesta
+#| fig-cap: "Resultados de una encuesta con su intervalo de confianza del 95 %. Los intervalos de A y B se traslapan: con esta sola encuesta no se puede afirmar quién va adelante."
 #| fig-height: 2.6
+una <- encuestas_largo |> filter(dia == max(dia[casa == "Alfa"]), casa == "Alfa")
+una |>
+  ggplot(aes(prop, candidato)) +
+  geom_pointrange(aes(xmin = prop - 1.96 * ee, xmax = prop + 1.96 * ee), colour = "#264653") +
+  scale_x_continuous(labels = scales::percent) +
+  labs(x = "Intención de voto", y = "Candidato",
+       caption = paste0("n = ", unique(una$n), ", casa ", unique(una$casa)))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 una <- encuestas_largo |> filter(dia == max(dia[casa == "Alfa"]), casa == "Alfa")
@@ -124,17 +222,66 @@ una |>
        caption = paste0("n = ", unique(una$n), ", casa ", unique(una$casa)))
 ```
 
-::: {.pie-live}
-Resultados de una encuesta con su intervalo de confianza del 95 %. Los intervalos de A y B se traslapan: con esta sola encuesta no se puede afirmar quién va adelante.
+```{webr}
+#| exercise: ej-fig-una-encuesta
+#| envir: global
+#| warning: false
+#| fig-height: 2.6
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-una-encuesta"}
+```{webr}
+#| exercise: ej-fig-una-encuesta
+#| solution: true
+una <- encuestas_largo |> filter(dia == max(dia[casa == "Alfa"]), casa == "Alfa")
+una |>
+  ggplot(aes(prop, candidato)) +
+  geom_pointrange(aes(xmin = prop - 1.96 * ee, xmax = prop + 1.96 * ee), colour = "#264653") +
+  scale_x_continuous(labels = scales::percent) +
+  labs(x = "Intención de voto", y = "Candidato",
+       caption = paste0("n = ", unique(una$n), ", casa ", unique(una$casa)))
+```
 :::
+
 
 ## 1.4 Agregar en el tiempo
 
 Estimamos una **tendencia suave** para cada candidato con un GAM (Módulo 7) que pondera cada encuesta por su tamaño muestral. Los puntos sirven de referencia visual:
 
-```{webr}
+```{r}
 #| label: fig-agregado
+#| fig-cap: "Encuestas individuales (puntos) y tendencia agregada (línea) con su intervalo de confianza del 95 % para los tres candidatos. La agregación reduce mucho la incertidumbre respecto a una encuesta aislada."
 #| fig-height: 3.6
+ajuste_gam <- function(d) {
+  m <- gam(cbind(votos, n - votos) ~ s(dia, k = 6), family = binomial, data = d, method = "REML")
+  nd <- tibble(dia = 1:dias)
+  p <- predict(m, nd, type = "link", se.fit = TRUE)
+  nd |> mutate(fit = plogis(p$fit), lo = plogis(p$fit - 1.96 * p$se.fit), hi = plogis(p$fit + 1.96 * p$se.fit))
+}
+
+agregado <- encuestas_largo |>
+  group_by(candidato) |>
+  group_modify(\(d, k) ajuste_gam(d)) |>
+  ungroup() |>
+  mutate(fecha = as.Date("2026-03-01") + dia - 1)
+
+colores <- c(A = "#e76f51", B = "#2a9d8f", C = "#264653")
+
+ggplot() +
+  geom_point(data = encuestas_largo, aes(fecha, prop, colour = candidato, size = n), alpha = 0.35) +
+  geom_ribbon(data = agregado, aes(fecha, ymin = lo, ymax = hi, fill = candidato), alpha = 0.2) +
+  geom_line(data = agregado, aes(fecha, fit, colour = candidato), linewidth = 1) +
+  scale_colour_manual(values = colores, name = "Candidato") +
+  scale_fill_manual(values = colores, guide = "none") +
+  scale_size(range = c(0.8, 3), guide = "none") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = NULL, y = "Intención de voto")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 ajuste_gam <- function(d) {
@@ -163,18 +310,53 @@ ggplot() +
   labs(x = NULL, y = "Intención de voto")
 ```
 
-::: {.pie-live}
-Encuestas individuales (puntos) y tendencia agregada (línea) con su intervalo de confianza del 95 % para los tres candidatos. La agregación reduce mucho la incertidumbre respecto a una encuesta aislada.
+```{webr}
+#| exercise: ej-fig-agregado
+#| envir: global
+#| warning: false
+#| fig-height: 3.6
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-agregado"}
+```{webr}
+#| exercise: ej-fig-agregado
+#| solution: true
+ajuste_gam <- function(d) {
+  m <- gam(cbind(votos, n - votos) ~ s(dia, k = 6), family = binomial, data = d, method = "REML")
+  nd <- tibble(dia = 1:dias)
+  p <- predict(m, nd, type = "link", se.fit = TRUE)
+  nd |> mutate(fit = plogis(p$fit), lo = plogis(p$fit - 1.96 * p$se.fit), hi = plogis(p$fit + 1.96 * p$se.fit))
+}
+
+agregado <- encuestas_largo |>
+  group_by(candidato) |>
+  group_modify(\(d, k) ajuste_gam(d)) |>
+  ungroup() |>
+  mutate(fecha = as.Date("2026-03-01") + dia - 1)
+
+colores <- c(A = "#e76f51", B = "#2a9d8f", C = "#264653")
+
+ggplot() +
+  geom_point(data = encuestas_largo, aes(fecha, prop, colour = candidato, size = n), alpha = 0.35) +
+  geom_ribbon(data = agregado, aes(fecha, ymin = lo, ymax = hi, fill = candidato), alpha = 0.2) +
+  geom_line(data = agregado, aes(fecha, fit, colour = candidato), linewidth = 1) +
+  scale_colour_manual(values = colores, name = "Candidato") +
+  scale_fill_manual(values = colores, guide = "none") +
+  scale_size(range = c(0.8, 3), guide = "none") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = NULL, y = "Intención de voto")
+```
 :::
+
 
 ## 1.5 El efecto encuestadora
 
 Comparando cada encuesta con la tendencia agregada se estiman los **sesgos de cada casa**. Recuerda que en la simulación pusimos un sesgo de +2, −2, 0 y +1 puntos a favor de A en Alfa, Beta, Gamma y Delta. ¿Lo recuperamos?
 
-```{webr}
+```{r}
 #| label: efecto-casa
-#| autorun: true
-#| warning: false
 encuestas_largo |>
   filter(candidato == "A") |>
   left_join(agregado |> filter(candidato == "A") |> select(dia, esperado = fit), by = "dia") |>
@@ -183,6 +365,29 @@ encuestas_largo |>
   summarise(encuestas = n(), sesgo_estimado_pts = round(mean(desvio) * 100, 1),
             ee_pts = round(sd(desvio) / sqrt(n()) * 100, 1))
 ```
+
+```{webr}
+#| exercise: ej-efecto-casa
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-efecto-casa"}
+```{webr}
+#| exercise: ej-efecto-casa
+#| solution: true
+encuestas_largo |>
+  filter(candidato == "A") |>
+  left_join(agregado |> filter(candidato == "A") |> select(dia, esperado = fit), by = "dia") |>
+  mutate(desvio = prop - esperado) |>
+  group_by(casa) |>
+  summarise(encuestas = n(), sesgo_estimado_pts = round(mean(desvio) * 100, 1),
+            ee_pts = round(sd(desvio) / sqrt(n()) * 100, 1))
+```
+:::
+
 
 Los sesgos estimados (+0,9; −2,4; +0,4 y −0,9 puntos) recuperan el **orden general** (Beta está claramente por debajo de las demás) pero no los valores exactos (+2, −2, +1 y 0). Hay dos razones: la tendencia agregada se calculó con las mismas encuestas sesgadas, de modo que absorbe parte del sesgo, y lo que se estima es la desviación **respecto al consenso** de las casas, no respecto a la verdad (que en la práctica se desconoce hasta la elección).
 
@@ -208,8 +413,29 @@ Una página HTML es un árbol de **elementos** (`<table>`, `<a>`, `<p>`...) con 
 
 Para que el ejemplo funcione sin internet, escribimos una página HTML sencilla con una tabla y enlaces (en la práctica reemplazarías esto por `read_html("https://...")`):
 
-```{webr}
+```{r}
 #| label: html-ejemplo
+pagina <- minimal_html('
+<html><body>
+  <h1>Estaciones hidrometeorológicas</h1>
+  <table id="estaciones">
+    <tr><th>Estación</th><th>Municipio</th><th>Altitud (m)</th><th>Lluvia anual (mm)</th></tr>
+    <tr><td>E-001</td><td>Tumaco</td><td>2</td><td>2.830,5</td></tr>
+    <tr><td>E-002</td><td>Bogotá</td><td>2.560</td><td>840,2</td></tr>
+    <tr><td>E-003</td><td>Leticia</td><td>84</td><td>3.180,0</td></tr>
+  </table>
+  <ul>
+    <li><a href="/est/E-001">Ficha E-001</a></li>
+    <li><a href="/est/E-002">Ficha E-002</a></li>
+    <li><a href="/est/E-003">Ficha E-003</a></li>
+  </ul>
+</body></html>')
+
+pagina |> html_element("h1") |> html_text2()
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 pagina <- minimal_html('
@@ -231,20 +457,86 @@ pagina <- minimal_html('
 pagina |> html_element("h1") |> html_text2()
 ```
 
+```{webr}
+#| exercise: ej-html-ejemplo
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-html-ejemplo"}
+```{webr}
+#| exercise: ej-html-ejemplo
+#| solution: true
+pagina <- minimal_html('
+<html><body>
+  <h1>Estaciones hidrometeorológicas</h1>
+  <table id="estaciones">
+    <tr><th>Estación</th><th>Municipio</th><th>Altitud (m)</th><th>Lluvia anual (mm)</th></tr>
+    <tr><td>E-001</td><td>Tumaco</td><td>2</td><td>2.830,5</td></tr>
+    <tr><td>E-002</td><td>Bogotá</td><td>2.560</td><td>840,2</td></tr>
+    <tr><td>E-003</td><td>Leticia</td><td>84</td><td>3.180,0</td></tr>
+  </table>
+  <ul>
+    <li><a href="/est/E-001">Ficha E-001</a></li>
+    <li><a href="/est/E-002">Ficha E-002</a></li>
+    <li><a href="/est/E-003">Ficha E-003</a></li>
+  </ul>
+</body></html>')
+
+pagina |> html_element("h1") |> html_text2()
+```
+:::
+
+
 Una tabla se convierte directamente en un `tibble`. Por defecto `html_table()` intenta convertir las columnas a números, y con el formato colombiano (punto de miles, coma decimal) eso **corrompe los datos**: `"2.560"` se leería como 2,56. Por eso se usa `convert = FALSE`, que deja todo como texto para limpiarlo después con control:
 
-```{webr}
+```{r}
 #| label: html-tabla
+tabla <- pagina |> html_element("#estaciones") |> html_table(convert = FALSE)
+tabla
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 tabla <- pagina |> html_element("#estaciones") |> html_table(convert = FALSE)
 tabla
 ```
 
+```{webr}
+#| exercise: ej-html-tabla
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-html-tabla"}
+```{webr}
+#| exercise: ej-html-tabla
+#| solution: true
+tabla <- pagina |> html_element("#estaciones") |> html_table(convert = FALSE)
+tabla
+```
+:::
+
+
 Los números vienen como texto con formato colombiano (punto de miles y coma decimal), así que hay que **limpiarlos**:
 
-```{webr}
+```{r}
 #| label: limpieza-scraping
+estaciones <- tabla |>
+  rename(estacion = Estación, municipio = Municipio, altitud_m = `Altitud (m)`, lluvia_mm = `Lluvia anual (mm)`) |>
+  mutate(across(c(altitud_m, lluvia_mm),
+                \(x) parse_number(x, locale = locale(decimal_mark = ",", grouping_mark = "."))))
+estaciones
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 estaciones <- tabla |>
@@ -254,10 +546,37 @@ estaciones <- tabla |>
 estaciones
 ```
 
+```{webr}
+#| exercise: ej-limpieza-scraping
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-limpieza-scraping"}
+```{webr}
+#| exercise: ej-limpieza-scraping
+#| solution: true
+estaciones <- tabla |>
+  rename(estacion = Estación, municipio = Municipio, altitud_m = `Altitud (m)`, lluvia_mm = `Lluvia anual (mm)`) |>
+  mutate(across(c(altitud_m, lluvia_mm),
+                \(x) parse_number(x, locale = locale(decimal_mark = ",", grouping_mark = "."))))
+estaciones
+```
+:::
+
+
 Los **enlaces** se extraen con `html_attr("href")`:
 
-```{webr}
+```{r}
 #| label: enlaces
+nodos <- pagina |> html_elements("li a")
+tibble(texto = html_text2(nodos), enlace = html_attr(nodos, "href"))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 nodos <- pagina |> html_elements("li a")
@@ -265,19 +584,53 @@ tibble(texto = html_text2(nodos), enlace = html_attr(nodos, "href"))
 ```
 
 ```{webr}
-#| label: fig-scraping
-#| fig-height: 2.8
-#| autorun: true
+#| exercise: ej-enlaces
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-enlaces"}
+```{webr}
+#| exercise: ej-enlaces
+#| solution: true
+nodos <- pagina |> html_elements("li a")
+tibble(texto = html_text2(nodos), enlace = html_attr(nodos, "href"))
+```
+:::
+
+
+```{r}
+#| label: fig-scraping
+#| fig-cap: "Datos extraídos y limpiados: lluvia anual según la altitud de cada estación."
+#| fig-height: 2.8
 ggplot(estaciones, aes(altitud_m, lluvia_mm, label = municipio)) +
   geom_point(size = 3, colour = "#264653") +
   geom_text(nudge_y = 150, size = 3.5) +
   labs(x = "Altitud (m)", y = "Lluvia anual (mm)")
 ```
 
-::: {.pie-live}
-Datos extraídos y limpiados: lluvia anual según la altitud de cada estación.
+```{webr}
+#| exercise: ej-fig-scraping
+#| envir: global
+#| warning: false
+#| fig-height: 2.8
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-scraping"}
+```{webr}
+#| exercise: ej-fig-scraping
+#| solution: true
+ggplot(estaciones, aes(altitud_m, lluvia_mm, label = municipio)) +
+  geom_point(size = 3, colour = "#264653") +
+  geom_text(nudge_y = 150, size = 3.5) +
+  labs(x = "Altitud (m)", y = "Lluvia anual (mm)")
+```
 :::
+
 
 ## 2.3 El mismo flujo con una página real
 
@@ -298,13 +651,37 @@ datos <- pagina |>
 
 Cuando los datos vienen en **JSON** (típico de las API), se leen con `jsonlite`, que los convierte en un `data.frame`:
 
-```{webr}
+```{r}
 #| label: json
+json <- '[{"sensor": "S1", "nivel_m": 1.82}, {"sensor": "S2", "nivel_m": 2.41}, {"sensor": "S3", "nivel_m": 0.95}]'
+jsonlite::fromJSON(json)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 json <- '[{"sensor": "S1", "nivel_m": 1.82}, {"sensor": "S2", "nivel_m": 2.41}, {"sensor": "S3", "nivel_m": 0.95}]'
 jsonlite::fromJSON(json)
 ```
+
+```{webr}
+#| exercise: ej-json
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-json"}
+```{webr}
+#| exercise: ej-json
+#| solution: true
+json <- '[{"sensor": "S1", "nivel_m": 1.82}, {"sensor": "S2", "nivel_m": 2.41}, {"sensor": "S3", "nivel_m": 0.95}]'
+jsonlite::fromJSON(json)
+```
+:::
+
 
 # Proyecto 3. Proyectar una población con una matriz de Leslie
 
@@ -332,8 +709,21 @@ Del **álgebra lineal** se obtiene toda la información de largo plazo:
 
 ## 3.2 Un ejemplo: una tortuga marina simplificada
 
-```{webr}
+```{r}
 #| label: leslie
+edades <- c("Cría", "Juvenil", "Subadulta", "Adulta")
+
+L <- matrix(0, 4, 4, dimnames = list(edades, edades))
+L[1, ] <- c(0, 0, 4.5, 8)         # fecundidad (crías/hembra)
+L[2, 1] <- 0.20                   # supervivencia cría -> juvenil
+L[3, 2] <- 0.60                   # juvenil -> subadulta
+L[4, 3] <- 0.80                   # subadulta -> adulta
+L[4, 4] <- 0.85                   # permanencia de las adultas (también sobreviven)
+L
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 edades <- c("Cría", "Juvenil", "Subadulta", "Adulta")
@@ -347,10 +737,47 @@ L[4, 4] <- 0.85                   # permanencia de las adultas (también sobrevi
 L
 ```
 
+```{webr}
+#| exercise: ej-leslie
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-leslie"}
+```{webr}
+#| exercise: ej-leslie
+#| solution: true
+edades <- c("Cría", "Juvenil", "Subadulta", "Adulta")
+
+L <- matrix(0, 4, 4, dimnames = list(edades, edades))
+L[1, ] <- c(0, 0, 4.5, 8)         # fecundidad (crías/hembra)
+L[2, 1] <- 0.20                   # supervivencia cría -> juvenil
+L[3, 2] <- 0.60                   # juvenil -> subadulta
+L[4, 3] <- 0.80                   # subadulta -> adulta
+L[4, 4] <- 0.85                   # permanencia de las adultas (también sobreviven)
+L
+```
+:::
+
+
 *Nota:* al añadir `L[4, 4]` la matriz deja de ser una Leslie "pura" y se convierte en una matriz de **Lefkovitch** (por etapas), donde algunos individuos permanecen en su clase. El análisis es idéntico.
 
-```{webr}
+```{r}
 #| label: proyeccion
+n0 <- c(500, 200, 100, 50)                   # población inicial
+anios <- 40
+
+trayectoria <- matrix(NA, 4, anios + 1, dimnames = list(edades, 0:anios))
+trayectoria[, 1] <- n0
+for (t in 1:anios) trayectoria[, t + 1] <- L %*% trayectoria[, t]
+
+trayectoria[, c(1, 11, 21, 41)] |> round()
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 n0 <- c(500, 200, 100, 50)                   # población inicial
@@ -364,9 +791,46 @@ trayectoria[, c(1, 11, 21, 41)] |> round()
 ```
 
 ```{webr}
+#| exercise: ej-proyeccion
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-proyeccion"}
+```{webr}
+#| exercise: ej-proyeccion
+#| solution: true
+n0 <- c(500, 200, 100, 50)                   # población inicial
+anios <- 40
+
+trayectoria <- matrix(NA, 4, anios + 1, dimnames = list(edades, 0:anios))
+trayectoria[, 1] <- n0
+for (t in 1:anios) trayectoria[, t + 1] <- L %*% trayectoria[, t]
+
+trayectoria[, c(1, 11, 21, 41)] |> round()
+```
+:::
+
+
+```{r}
 #| label: fig-proyeccion
+#| fig-cap: "Proyección a 40 años de una población con cuatro clases. Tras un período de ajuste, todas las clases crecen o decrecen a la misma tasa (escala logarítmica en la derecha)."
 #| fig-height: 3.2
 #| fig-width: 9
+proy <- as_tibble(t(trayectoria)) |> mutate(anio = 0:anios) |>
+  pivot_longer(-anio, names_to = "clase", values_to = "n") |>
+  mutate(clase = factor(clase, levels = edades))
+
+p1 <- ggplot(proy, aes(anio, n, colour = clase)) + geom_line(linewidth = 0.9) +
+  scale_colour_brewer(palette = "Dark2", name = NULL) + labs(x = "Año", y = "Individuos")
+p2 <- p1 + scale_y_log10() + labs(y = "Individuos (log)")
+p1 + p2 + plot_layout(guides = "collect")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 proy <- as_tibble(t(trayectoria)) |> mutate(anio = 0:anios) |>
@@ -379,14 +843,51 @@ p2 <- p1 + scale_y_log10() + labs(y = "Individuos (log)")
 p1 + p2 + plot_layout(guides = "collect")
 ```
 
-::: {.pie-live}
-Proyección a 40 años de una población con cuatro clases. Tras un período de ajuste, todas las clases crecen o decrecen a la misma tasa (escala logarítmica en la derecha).
+```{webr}
+#| exercise: ej-fig-proyeccion
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+#| fig-width: 9
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-proyeccion"}
+```{webr}
+#| exercise: ej-fig-proyeccion
+#| solution: true
+proy <- as_tibble(t(trayectoria)) |> mutate(anio = 0:anios) |>
+  pivot_longer(-anio, names_to = "clase", values_to = "n") |>
+  mutate(clase = factor(clase, levels = edades))
+
+p1 <- ggplot(proy, aes(anio, n, colour = clase)) + geom_line(linewidth = 0.9) +
+  scale_colour_brewer(palette = "Dark2", name = NULL) + labs(x = "Año", y = "Individuos")
+p2 <- p1 + scale_y_log10() + labs(y = "Individuos (log)")
+p1 + p2 + plot_layout(guides = "collect")
+```
 :::
+
 
 ## 3.3 Tasa de crecimiento y estructura estable
 
-```{webr}
+```{r}
 #| label: propios
+ev <- eigen(L)
+i <- which.max(Re(ev$values))
+lambda <- Re(ev$values[i])
+estable <- Re(ev$vectors[, i]); estable <- estable / sum(estable)
+
+evl <- eigen(t(L))
+reproductivo <- Re(evl$vectors[, which.max(Re(evl$values))])
+reproductivo <- reproductivo / reproductivo[1]        # relativo a la clase 1
+
+lambda
+tibble(clase = edades, estructura_estable = round(estable, 3), valor_reproductivo = round(reproductivo, 1))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 ev <- eigen(L)
@@ -402,23 +903,66 @@ lambda
 tibble(clase = edades, estructura_estable = round(estable, 3), valor_reproductivo = round(reproductivo, 1))
 ```
 
-```{r}
-#| include: false
-# El texto cita lambda con R en línea: se calcula también al compilar (los bloques webR corren en el navegador).
-L <- matrix(0, 4, 4)
-L[1, ] <- c(0, 0, 4.5, 8); L[2, 1] <- 0.20; L[3, 2] <- 0.60; L[4, 3] <- 0.80; L[4, 4] <- 0.85
-lambda <- max(Re(eigen(L)$values))
+```{webr}
+#| exercise: ej-propios
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
 ```
+
+::: {.solution exercise="ej-propios"}
+```{webr}
+#| exercise: ej-propios
+#| solution: true
+ev <- eigen(L)
+i <- which.max(Re(ev$values))
+lambda <- Re(ev$values[i])
+estable <- Re(ev$vectors[, i]); estable <- estable / sum(estable)
+
+evl <- eigen(t(L))
+reproductivo <- Re(evl$vectors[, which.max(Re(evl$values))])
+reproductivo <- reproductivo / reproductivo[1]        # relativo a la clase 1
+
+lambda
+tibble(clase = edades, estructura_estable = round(estable, 3), valor_reproductivo = round(reproductivo, 1))
+```
+:::
+
 
 Con $\lambda \approx `r round(lambda, 2)`$ la población crece cerca de un `r round((lambda - 1) * 100)` % por año. Se puede comprobar que la proyección converge a ese valor: el cociente entre el tamaño total de un año y el anterior debe acercarse a $\lambda$.
 
-```{webr}
+```{r}
 #| label: convergencia
+total <- colSums(trayectoria)
+round(tail(total[-1] / total[-length(total)], 3), 4)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 total <- colSums(trayectoria)
 round(tail(total[-1] / total[-length(total)], 3), 4)
 ```
+
+```{webr}
+#| exercise: ej-convergencia
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-convergencia"}
+```{webr}
+#| exercise: ej-convergencia
+#| solution: true
+total <- colSums(trayectoria)
+round(tail(total[-1] / total[-length(total)], 3), 4)
+```
+:::
+
 
 ## 3.4 Sensibilidad y elasticidad: ¿dónde conviene actuar?
 
@@ -430,9 +974,29 @@ $$
 
 donde $\mathbf{w}$ y $\mathbf{v}$ son los vectores propios derecho e izquierdo.
 
-```{webr}
+```{r}
 #| label: fig-elasticidad
+#| fig-cap: "Elasticidad de λ a cada elemento de la matriz. La permanencia de las adultas (0,27) es el parámetro individual más influyente, y en conjunto las transiciones de supervivencia suman el 81 % de la elasticidad, frente al 19 % de la fecundidad."
 #| fig-height: 3.2
+w <- Re(ev$vectors[, i]); v <- reproductivo
+sens <- outer(v, w) / sum(v * w)
+elas <- L / lambda * sens
+
+as.data.frame(as.table(elas)) |>
+  rename(destino = Var1, origen = Var2, elasticidad = Freq) |>
+  filter(elasticidad > 0) |>
+  ggplot(aes(origen, destino, fill = elasticidad)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(elasticidad, 2))) +
+  scale_fill_viridis_c(option = "mako", direction = -1) +
+  scale_y_discrete(limits = rev) +
+  labs(x = "Clase de origen", y = "Clase de destino", fill = "Elasticidad")
+
+sum(elas)     # las elasticidades suman 1
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 w <- Re(ev$vectors[, i]); v <- reproductivo
@@ -452,9 +1016,37 @@ as.data.frame(as.table(elas)) |>
 sum(elas)     # las elasticidades suman 1
 ```
 
-::: {.pie-live}
-Elasticidad de λ a cada elemento de la matriz. La permanencia de las adultas (0,27) es el parámetro individual más influyente, y en conjunto las transiciones de supervivencia suman el 81 % de la elasticidad, frente al 19 % de la fecundidad.
+```{webr}
+#| exercise: ej-fig-elasticidad
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-elasticidad"}
+```{webr}
+#| exercise: ej-fig-elasticidad
+#| solution: true
+w <- Re(ev$vectors[, i]); v <- reproductivo
+sens <- outer(v, w) / sum(v * w)
+elas <- L / lambda * sens
+
+as.data.frame(as.table(elas)) |>
+  rename(destino = Var1, origen = Var2, elasticidad = Freq) |>
+  filter(elasticidad > 0) |>
+  ggplot(aes(origen, destino, fill = elasticidad)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(elasticidad, 2))) +
+  scale_fill_viridis_c(option = "mako", direction = -1) +
+  scale_y_discrete(limits = rev) +
+  labs(x = "Clase de origen", y = "Clase de destino", fill = "Elasticidad")
+
+sum(elas)     # las elasticidades suman 1
+```
 :::
+
 
 Cómo se lee la figura:
 
@@ -466,8 +1058,20 @@ Esta lectura coincide con el hallazgo clásico de Crouse et al. (1987) para la t
 
 Podemos comprobarlo con un escenario: ¿cuánto sube λ si mejoramos en 10 % (de forma proporcional) cada parámetro?
 
-```{webr}
+```{r}
 #| label: escenario
+tasa <- function(M) max(Re(eigen(M)$values))
+
+mejorar <- function(i, j) { M <- L; M[i, j] <- M[i, j] * 1.10; tasa(M) }
+
+c(base = tasa(L),
+  mejora_crias = mejorar(2, 1),
+  mejora_subadultas = mejorar(4, 3),
+  mejora_adultas = mejorar(4, 4))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 tasa <- function(M) max(Re(eigen(M)$values))
@@ -479,6 +1083,30 @@ c(base = tasa(L),
   mejora_subadultas = mejorar(4, 3),
   mejora_adultas = mejorar(4, 4))
 ```
+
+```{webr}
+#| exercise: ej-escenario
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-escenario"}
+```{webr}
+#| exercise: ej-escenario
+#| solution: true
+tasa <- function(M) max(Re(eigen(M)$values))
+
+mejorar <- function(i, j) { M <- L; M[i, j] <- M[i, j] * 1.10; tasa(M) }
+
+c(base = tasa(L),
+  mejora_crias = mejorar(2, 1),
+  mejora_subadultas = mejorar(4, 3),
+  mejora_adultas = mejorar(4, 4))
+```
+:::
+
 
 El mayor aumento de λ se obtiene al mejorar la permanencia de las adultas, como predice su elasticidad. Advertencia: esto compara cambios **proporcionales**; en la práctica importa también qué tan **factible** es mejorar cada parámetro, y un 10 % de mejora en la supervivencia de crías puede ser mucho más fácil (o más difícil) de lograr que en las adultas.
 
@@ -555,13 +1183,19 @@ Los cuadernos `.qmd` de este curso mezclan **texto, código y resultados** en un
 4. **Leslie.** Calcula $\lambda$ si la fecundidad de las adultas cae a 4 (mitad). ¿La población sigue creciendo?
 5. **Proyecto.** Crea la estructura de carpetas de la sección 4.1 para un análisis tuyo y escribe un `README.md` de cinco líneas.
 
+```{webr}
+#| exercise: ej-libre
+#| envir: global
+#| warning: false
+# Resuelve aquí los ejercicios.
+
+```
+
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{webr}
+```{r}
 #| label: soluciones
-#| autorun: true
-#| warning: false
 # 1
 1.96 * sqrt(0.3 * 0.7 / 600)
 ceiling((1.96 / 0.02)^2 * 0.5 * 0.5)          # n para +/- 2 puntos

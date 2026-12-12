@@ -44,8 +44,22 @@ Al terminar este cuaderno podrás:
 5. Hacer comparaciones **post hoc** y calcular medias marginales con `emmeans`.
 6. Comparar modelos con AIC y pruebas F.
 
-```{webr}
+```{r}
 #| label: paquetes
+library(tidyverse)
+library(palmerpenguins)
+library(broom)
+library(car)        # Levene, VIF, ANOVA tipo II/III
+library(emmeans)    # medias marginales y comparaciones
+library(patchwork)
+set.seed(2026)
+
+theme_set(theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank()))
+pd <- penguins |> drop_na(body_mass_g, flipper_length_mm, sex)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 library(tidyverse)
@@ -59,6 +73,7 @@ set.seed(2026)
 theme_set(theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank()))
 pd <- penguins |> drop_na(body_mass_g, flipper_length_mm, sex)
 ```
+
 
 ## 1. Teoría: el modelo lineal
 
@@ -81,13 +96,37 @@ Los coeficientes $\beta$ se estiman por **mínimos cuadrados**: se elige la rect
 
 ¿Cuánto aumenta la masa de un pingüino por cada milímetro adicional de aleta?
 
-```{webr}
+```{r}
 #| label: lm-simple
+m1 <- lm(body_mass_g ~ flipper_length_mm, data = pd)
+summary(m1)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 m1 <- lm(body_mass_g ~ flipper_length_mm, data = pd)
 summary(m1)
 ```
+
+```{webr}
+#| exercise: ej-lm-simple
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-lm-simple"}
+```{webr}
+#| exercise: ej-lm-simple
+#| solution: true
+m1 <- lm(body_mass_g ~ flipper_length_mm, data = pd)
+summary(m1)
+```
+:::
+
 
 Cómo leer el resultado:
 
@@ -98,37 +137,86 @@ Cómo leer el resultado:
 
 `broom` devuelve estos resultados como tablas fáciles de manipular:
 
-```{webr}
+```{r}
 #| label: broom
-#| autorun: true
-#| warning: false
 tidy(m1, conf.int = TRUE)
 glance(m1) |> select(r.squared, adj.r.squared, sigma, AIC, nobs)
 ```
 
 ```{webr}
-#| label: fig-lm-simple
-#| fig-height: 3.4
-#| autorun: true
+#| exercise: ej-broom
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-broom"}
+```{webr}
+#| exercise: ej-broom
+#| solution: true
+tidy(m1, conf.int = TRUE)
+glance(m1) |> select(r.squared, adj.r.squared, sigma, AIC, nobs)
+```
+:::
+
+
+```{r}
+#| label: fig-lm-simple
+#| fig-cap: "Regresión de la masa sobre el largo de la aleta. La banda gris es el intervalo de confianza de la recta."
+#| fig-height: 3.4
 ggplot(pd, aes(flipper_length_mm, body_mass_g)) +
   geom_point(alpha = 0.5, colour = "grey30") +
   geom_smooth(method = "lm", colour = "#e76f51", fill = "#e76f51", alpha = 0.2) +
   labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
 ```
 
-::: {.pie-live}
-Regresión de la masa sobre el largo de la aleta. La banda gris es el intervalo de confianza de la recta.
+```{webr}
+#| exercise: ej-fig-lm-simple
+#| envir: global
+#| warning: false
+#| fig-height: 3.4
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-lm-simple"}
+```{webr}
+#| exercise: ej-fig-lm-simple
+#| solution: true
+ggplot(pd, aes(flipper_length_mm, body_mass_g)) +
+  geom_point(alpha = 0.5, colour = "grey30") +
+  geom_smooth(method = "lm", colour = "#e76f51", fill = "#e76f51", alpha = 0.2) +
+  labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
+```
 :::
+
 
 ### Diagnóstico de los supuestos
 
 Con `augment()` se obtienen los valores ajustados y los residuos para dibujar los gráficos de diagnóstico:
 
-```{webr}
+```{r}
 #| label: fig-diagnostico
+#| fig-cap: "Gráficos de diagnóstico. Izquierda: residuos contra valores ajustados (buscamos una nube sin patrón). Centro: Q-Q de los residuos (buscamos puntos sobre la recta). Derecha: escala-ubicación (buscamos una banda horizontal, señal de varianza constante)."
 #| fig-height: 3.2
 #| fig-width: 10
+d <- augment(m1)
+
+g1 <- ggplot(d, aes(.fitted, .resid)) + geom_point(alpha = 0.5) +
+  geom_hline(yintercept = 0, colour = "#e76f51") + geom_smooth(se = FALSE, method = "loess", formula = y ~ x, linewidth = 0.6) +
+  labs(x = "Ajustados", y = "Residuos", title = "Residuos vs. ajustados")
+g2 <- ggplot(d, aes(sample = .std.resid)) + stat_qq(alpha = 0.5) + stat_qq_line(colour = "#e76f51") +
+  labs(x = "Teóricos", y = "Residuos estandarizados", title = "Q-Q")
+g3 <- ggplot(d, aes(.fitted, sqrt(abs(.std.resid)))) + geom_point(alpha = 0.5) +
+  geom_smooth(se = FALSE, method = "loess", formula = y ~ x, linewidth = 0.6) +
+  labs(x = "Ajustados", y = "√|residuos estand.|", title = "Escala-ubicación")
+
+g1 | g2 | g3
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 d <- augment(m1)
@@ -145,21 +233,65 @@ g3 <- ggplot(d, aes(.fitted, sqrt(abs(.std.resid)))) + geom_point(alpha = 0.5) +
 g1 | g2 | g3
 ```
 
-::: {.pie-live}
-Gráficos de diagnóstico. Izquierda: residuos contra valores ajustados (buscamos una nube sin patrón). Centro: Q-Q de los residuos (buscamos puntos sobre la recta). Derecha: escala-ubicación (buscamos una banda horizontal, señal de varianza constante).
+```{webr}
+#| exercise: ej-fig-diagnostico
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+#| fig-width: 10
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-diagnostico"}
+```{webr}
+#| exercise: ej-fig-diagnostico
+#| solution: true
+d <- augment(m1)
+
+g1 <- ggplot(d, aes(.fitted, .resid)) + geom_point(alpha = 0.5) +
+  geom_hline(yintercept = 0, colour = "#e76f51") + geom_smooth(se = FALSE, method = "loess", formula = y ~ x, linewidth = 0.6) +
+  labs(x = "Ajustados", y = "Residuos", title = "Residuos vs. ajustados")
+g2 <- ggplot(d, aes(sample = .std.resid)) + stat_qq(alpha = 0.5) + stat_qq_line(colour = "#e76f51") +
+  labs(x = "Teóricos", y = "Residuos estandarizados", title = "Q-Q")
+g3 <- ggplot(d, aes(.fitted, sqrt(abs(.std.resid)))) + geom_point(alpha = 0.5) +
+  geom_smooth(se = FALSE, method = "loess", formula = y ~ x, linewidth = 0.6) +
+  labs(x = "Ajustados", y = "√|residuos estand.|", title = "Escala-ubicación")
+
+g1 | g2 | g3
+```
 :::
+
 
 Además de los gráficos, los puntos **influyentes** (que cambian mucho el ajuste si se quitan) se detectan con la **distancia de Cook**:
 
-```{webr}
+```{r}
 #| label: cook
-#| autorun: true
-#| warning: false
 augment(m1) |>
   mutate(fila = row_number()) |>
   slice_max(.cooksd, n = 3) |>
   select(fila, body_mass_g, flipper_length_mm, .cooksd)
 ```
+
+```{webr}
+#| exercise: ej-cook
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-cook"}
+```{webr}
+#| exercise: ej-cook
+#| solution: true
+augment(m1) |>
+  mutate(fila = row_number()) |>
+  slice_max(.cooksd, n = 3) |>
+  select(fila, body_mass_g, flipper_length_mm, .cooksd)
+```
+:::
+
 
 ::: {.callout-tip}
 ## Si un supuesto falla
@@ -173,9 +305,27 @@ augment(m1) |>
 
 Hay dos intervalos distintos: el de **confianza** (incertidumbre sobre la *media* de $y$ para un valor de $x$) y el de **predicción** (incertidumbre sobre una *observación individual*, siempre más ancho).
 
-```{webr}
+```{r}
 #| label: fig-prediccion
+#| fig-cap: "Intervalo de confianza (banda oscura) e intervalo de predicción (banda clara) para la masa según el largo de la aleta."
 #| fig-height: 3.4
+nuevo <- tibble(flipper_length_mm = seq(172, 231, length.out = 100))
+pred <- bind_cols(nuevo,
+                  as_tibble(predict(m1, nuevo, interval = "confidence")) |> rename(ic_inf = lwr, ic_sup = upr),
+                  as_tibble(predict(m1, nuevo, interval = "prediction")) |> select(ip_inf = lwr, ip_sup = upr))
+
+ggplot(pred, aes(flipper_length_mm)) +
+  geom_ribbon(aes(ymin = ip_inf, ymax = ip_sup), fill = "#264653", alpha = 0.15) +
+  geom_ribbon(aes(ymin = ic_inf, ymax = ic_sup), fill = "#264653", alpha = 0.35) +
+  geom_line(aes(y = fit), colour = "#264653") +
+  geom_point(data = pd, aes(y = body_mass_g), alpha = 0.3) +
+  labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
+
+predict(m1, tibble(flipper_length_mm = 200), interval = "prediction")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 nuevo <- tibble(flipper_length_mm = seq(172, 231, length.out = 100))
@@ -193,21 +343,71 @@ ggplot(pred, aes(flipper_length_mm)) +
 predict(m1, tibble(flipper_length_mm = 200), interval = "prediction")
 ```
 
-::: {.pie-live}
-Intervalo de confianza (banda oscura) e intervalo de predicción (banda clara) para la masa según el largo de la aleta.
+```{webr}
+#| exercise: ej-fig-prediccion
+#| envir: global
+#| warning: false
+#| fig-height: 3.4
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-prediccion"}
+```{webr}
+#| exercise: ej-fig-prediccion
+#| solution: true
+nuevo <- tibble(flipper_length_mm = seq(172, 231, length.out = 100))
+pred <- bind_cols(nuevo,
+                  as_tibble(predict(m1, nuevo, interval = "confidence")) |> rename(ic_inf = lwr, ic_sup = upr),
+                  as_tibble(predict(m1, nuevo, interval = "prediction")) |> select(ip_inf = lwr, ip_sup = upr))
+
+ggplot(pred, aes(flipper_length_mm)) +
+  geom_ribbon(aes(ymin = ip_inf, ymax = ip_sup), fill = "#264653", alpha = 0.15) +
+  geom_ribbon(aes(ymin = ic_inf, ymax = ic_sup), fill = "#264653", alpha = 0.35) +
+  geom_line(aes(y = fit), colour = "#264653") +
+  geom_point(data = pd, aes(y = body_mass_g), alpha = 0.3) +
+  labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
+
+predict(m1, tibble(flipper_length_mm = 200), interval = "prediction")
+```
 :::
+
 
 ## 3. Regresión múltiple
 
 Con varios predictores, cada coeficiente se interpreta **manteniendo los demás constantes**. Agreguemos la especie (categórica) y el sexo:
 
-```{webr}
+```{r}
 #| label: lm-multiple
+m2 <- lm(body_mass_g ~ flipper_length_mm + species + sex, data = pd)
+tidy(m2, conf.int = TRUE) |> mutate(across(where(is.numeric), \(x) round(x, 2)))
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 m2 <- lm(body_mass_g ~ flipper_length_mm + species + sex, data = pd)
 tidy(m2, conf.int = TRUE) |> mutate(across(where(is.numeric), \(x) round(x, 2)))
 ```
+
+```{webr}
+#| exercise: ej-lm-multiple
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-lm-multiple"}
+```{webr}
+#| exercise: ej-lm-multiple
+#| solution: true
+m2 <- lm(body_mass_g ~ flipper_length_mm + species + sex, data = pd)
+tidy(m2, conf.int = TRUE) |> mutate(across(where(is.numeric), \(x) round(x, 2)))
+```
+:::
+
 
 Las variables categóricas se codifican con **variables indicadoras** respecto a un nivel de referencia (aquí `Adelie` y `female`). Así, el coeficiente de `sexmale` es la diferencia media entre machos y hembras de la misma especie y con la misma aleta.
 
@@ -215,12 +415,27 @@ Las variables categóricas se codifican con **variables indicadoras** respecto a
 
 Si los predictores están muy correlacionados entre sí, los coeficientes se vuelven inestables. Se mide con el **factor de inflación de la varianza** (VIF); valores mayores que 5–10 son señal de alerta:
 
-```{webr}
+```{r}
 #| label: vif
-#| autorun: true
-#| warning: false
 vif(m2)
 ```
+
+```{webr}
+#| exercise: ej-vif
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-vif"}
+```{webr}
+#| exercise: ej-vif
+#| solution: true
+vif(m2)
+```
+:::
+
 
 Aquí la aleta y la especie tienen un VIF cercano a 6: es esperable, porque las especies difieren en tamaño y por eso la aleta y la especie comparten información. Es un valor moderado, pero conviene interpretar esos dos coeficientes con cautela.
 
@@ -228,8 +443,17 @@ Aquí la aleta y la especie tienen un VIF cercano a 6: es esperable, porque las 
 
 Con la **prueba F** se compara un modelo con otro anidado y con el **criterio de Akaike (AIC)** se compara cualquier grupo de modelos (menor AIC = mejor equilibrio entre ajuste y complejidad):
 
-```{webr}
+```{r}
 #| label: comparar
+m0 <- lm(body_mass_g ~ 1, data = pd)
+m3 <- lm(body_mass_g ~ flipper_length_mm * species + sex, data = pd)   # con interacción
+
+anova(m1, m2, m3)
+AIC(m0, m1, m2, m3)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 m0 <- lm(body_mass_g ~ 1, data = pd)
@@ -239,13 +463,33 @@ anova(m1, m2, m3)
 AIC(m0, m1, m2, m3)
 ```
 
+```{webr}
+#| exercise: ej-comparar
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-comparar"}
+```{webr}
+#| exercise: ej-comparar
+#| solution: true
+m0 <- lm(body_mass_g ~ 1, data = pd)
+m3 <- lm(body_mass_g ~ flipper_length_mm * species + sex, data = pd)   # con interacción
+
+anova(m1, m2, m3)
+AIC(m0, m1, m2, m3)
+```
+:::
+
+
 Un **efecto de interacción** (`*`) permite que la pendiente cambie según el grupo:
 
-```{webr}
+```{r}
 #| label: fig-interaccion
+#| fig-cap: "Modelo con interacción: cada especie tiene su propia pendiente entre aleta y masa."
 #| fig-height: 3.2
-#| autorun: true
-#| warning: false
 ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species)) +
   geom_point(alpha = 0.4) +
   geom_smooth(method = "lm", se = FALSE) +
@@ -253,9 +497,27 @@ ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species)) +
   labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
 ```
 
-::: {.pie-live}
-Modelo con interacción: cada especie tiene su propia pendiente entre aleta y masa.
+```{webr}
+#| exercise: ej-fig-interaccion
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-interaccion"}
+```{webr}
+#| exercise: ej-fig-interaccion
+#| solution: true
+ggplot(pd, aes(flipper_length_mm, body_mass_g, colour = species)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_colour_brewer(palette = "Set2", name = NULL) +
+  labs(x = "Largo de la aleta (mm)", y = "Masa corporal (g)")
+```
 :::
+
 
 ## 4. Teoría: el ANOVA como partición de la varianza
 
@@ -280,10 +542,27 @@ Con 3 grupos habría 3 pruebas t; con 6 grupos, 15. Cada prueba adicional infla 
 
 Lo vemos con dos escenarios simulados: con las mismas medias de grupo pero con más o menos ruido dentro de los grupos:
 
-```{webr}
+```{r}
 #| label: fig-anova-idea
+#| fig-cap: "Las medias de los tres grupos son idénticas en ambos paneles. Con poca variación interna (izquierda) las diferencias son evidentes y F es grande; con mucha (derecha) se pierden en el ruido."
 #| fig-height: 3.2
 #| fig-width: 9
+sim_anova <- function(sd_dentro) {
+  tibble(grupo = rep(c("A", "B", "C"), each = 15),
+         y = rnorm(45, mean = rep(c(10, 12, 14), each = 15), sd = sd_dentro))
+}
+bind_rows(mutate(sim_anova(1), caso = "Poco ruido"), mutate(sim_anova(5), caso = "Mucho ruido")) |>
+  mutate(caso = fct_inorder(caso)) |>
+  ggplot(aes(grupo, y, colour = grupo)) +
+  geom_jitter(width = 0.12, alpha = 0.7) +
+  stat_summary(fun = mean, geom = "crossbar", width = 0.5, colour = "black", linewidth = 0.3) +
+  scale_colour_brewer(palette = "Set2", guide = "none") +
+  facet_wrap(~ caso) +
+  labs(x = NULL, y = "Valor")
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 sim_anova <- function(sd_dentro) {
@@ -300,36 +579,100 @@ bind_rows(mutate(sim_anova(1), caso = "Poco ruido"), mutate(sim_anova(5), caso =
   labs(x = NULL, y = "Valor")
 ```
 
-::: {.pie-live}
-Las medias de los tres grupos son idénticas en ambos paneles. Con poca variación interna (izquierda) las diferencias son evidentes y F es grande; con mucha (derecha) se pierden en el ruido.
+```{webr}
+#| exercise: ej-fig-anova-idea
+#| envir: global
+#| warning: false
+#| fig-height: 3.2
+#| fig-width: 9
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-anova-idea"}
+```{webr}
+#| exercise: ej-fig-anova-idea
+#| solution: true
+sim_anova <- function(sd_dentro) {
+  tibble(grupo = rep(c("A", "B", "C"), each = 15),
+         y = rnorm(45, mean = rep(c(10, 12, 14), each = 15), sd = sd_dentro))
+}
+bind_rows(mutate(sim_anova(1), caso = "Poco ruido"), mutate(sim_anova(5), caso = "Mucho ruido")) |>
+  mutate(caso = fct_inorder(caso)) |>
+  ggplot(aes(grupo, y, colour = grupo)) +
+  geom_jitter(width = 0.12, alpha = 0.7) +
+  stat_summary(fun = mean, geom = "crossbar", width = 0.5, colour = "black", linewidth = 0.3) +
+  scale_colour_brewer(palette = "Set2", guide = "none") +
+  facet_wrap(~ caso) +
+  labs(x = NULL, y = "Valor")
+```
 :::
+
 
 ## 5. ANOVA de una vía
 
 ¿La masa corporal difiere entre las tres especies de pingüinos?
 
-```{webr}
+```{r}
 #| label: anova
+m_aov <- aov(body_mass_g ~ species, data = pd)
+summary(m_aov)
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 m_aov <- aov(body_mass_g ~ species, data = pd)
 summary(m_aov)
 ```
 
+```{webr}
+#| exercise: ej-anova
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-anova"}
+```{webr}
+#| exercise: ej-anova
+#| solution: true
+m_aov <- aov(body_mass_g ~ species, data = pd)
+summary(m_aov)
+```
+:::
+
+
 El $F$ es muy grande y el valor p diminuto: al menos una especie difiere en masa. Para saber **cuáles**, se usan comparaciones por pares que corrigen por múltiples pruebas, como la prueba de **Tukey**:
 
-```{webr}
+```{r}
 #| label: tukey
-#| autorun: true
-#| warning: false
 TukeyHSD(m_aov)
 ```
 
 ```{webr}
-#| label: fig-tukey
-#| fig-height: 2.6
-#| autorun: true
+#| exercise: ej-tukey
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-tukey"}
+```{webr}
+#| exercise: ej-tukey
+#| solution: true
+TukeyHSD(m_aov)
+```
+:::
+
+
+```{r}
+#| label: fig-tukey
+#| fig-cap: "Diferencias entre pares de especies con su intervalo de confianza simultáneo del 95 %. Los intervalos que no cruzan el cero indican diferencias significativas."
+#| fig-height: 2.6
 tidy(TukeyHSD(m_aov)) |>
   ggplot(aes(estimate, contrast)) +
   geom_pointrange(aes(xmin = conf.low, xmax = conf.high), colour = "#264653") +
@@ -337,38 +680,94 @@ tidy(TukeyHSD(m_aov)) |>
   labs(x = "Diferencia de masa (g)", y = NULL)
 ```
 
-::: {.pie-live}
-Diferencias entre pares de especies con su intervalo de confianza simultáneo del 95 %. Los intervalos que no cruzan el cero indican diferencias significativas.
+```{webr}
+#| exercise: ej-fig-tukey
+#| envir: global
+#| warning: false
+#| fig-height: 2.6
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-tukey"}
+```{webr}
+#| exercise: ej-fig-tukey
+#| solution: true
+tidy(TukeyHSD(m_aov)) |>
+  ggplot(aes(estimate, contrast)) +
+  geom_pointrange(aes(xmin = conf.low, xmax = conf.high), colour = "#264653") +
+  geom_vline(xintercept = 0, linetype = 2, colour = "#e76f51") +
+  labs(x = "Diferencia de masa (g)", y = NULL)
+```
 :::
+
 
 ### Supuestos del ANOVA
 
 Son los mismos que los de la regresión, aplicados a los **residuos**: normalidad, homogeneidad de varianzas e independencia.
 
-```{webr}
+```{r}
 #| label: supuestos-anova
-#| autorun: true
-#| warning: false
 shapiro.test(residuals(m_aov))
 leveneTest(body_mass_g ~ species, data = pd)     # homogeneidad de varianzas
 ```
 
+```{webr}
+#| exercise: ej-supuestos-anova
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-supuestos-anova"}
+```{webr}
+#| exercise: ej-supuestos-anova
+#| solution: true
+shapiro.test(residuals(m_aov))
+leveneTest(body_mass_g ~ species, data = pd)     # homogeneidad de varianzas
+```
+:::
+
+
 En este caso Levene detecta varianzas distintas entre especies ($p = 0.006$). Si las varianzas no son homogéneas, usa el ANOVA de **Welch** (`oneway.test(..., var.equal = FALSE)`) y si además falla la normalidad con muestras pequeñas la alternativa no paramétrica, la prueba de **Kruskal-Wallis**. Aquí ambas llevan a la misma conclusión que el ANOVA clásico:
 
-```{webr}
+```{r}
 #| label: alternativas
-#| autorun: true
-#| warning: false
 oneway.test(body_mass_g ~ species, data = pd)     # Welch
 kruskal.test(body_mass_g ~ species, data = pd)    # no paramétrica
 ```
+
+```{webr}
+#| exercise: ej-alternativas
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-alternativas"}
+```{webr}
+#| exercise: ej-alternativas
+#| solution: true
+oneway.test(body_mass_g ~ species, data = pd)     # Welch
+kruskal.test(body_mass_g ~ species, data = pd)    # no paramétrica
+```
+:::
+
 
 ## 6. ANOVA de dos vías e interacción
 
 Cuando hay **dos factores**, además de sus efectos principales interesa su **interacción**: si el efecto de un factor depende del nivel del otro.
 
-```{webr}
+```{r}
 #| label: anova-dos
+m_dos <- lm(body_mass_g ~ species * sex, data = pd)
+Anova(m_dos, type = "II")     # tipo II: recomendable cuando los grupos tienen tamaños distintos
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 m_dos <- lm(body_mass_g ~ species * sex, data = pd)
@@ -376,10 +775,27 @@ Anova(m_dos, type = "II")     # tipo II: recomendable cuando los grupos tienen t
 ```
 
 ```{webr}
-#| label: fig-interaccion-anova
-#| fig-height: 3
-#| autorun: true
+#| exercise: ej-anova-dos
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-anova-dos"}
+```{webr}
+#| exercise: ej-anova-dos
+#| solution: true
+m_dos <- lm(body_mass_g ~ species * sex, data = pd)
+Anova(m_dos, type = "II")     # tipo II: recomendable cuando los grupos tienen tamaños distintos
+```
+:::
+
+
+```{r}
+#| label: fig-interaccion-anova
+#| fig-cap: "Gráfico de interacción: medias por especie y sexo. Los machos pesan más en las tres especies, pero las líneas no son paralelas: la diferencia entre sexos es menor en Chinstrap (412 g) que en Gentoo (805 g), lo que se refleja en una interacción significativa."
+#| fig-height: 3
 pd |>
   group_by(species, sex) |>
   summarise(media = mean(body_mass_g), ee = sd(body_mass_g) / sqrt(n()), .groups = "drop") |>
@@ -390,16 +806,44 @@ pd |>
   labs(x = NULL, y = "Masa media (g) ± error estándar")
 ```
 
-::: {.pie-live}
-Gráfico de interacción: medias por especie y sexo. Los machos pesan más en las tres especies, pero las líneas no son paralelas: la diferencia entre sexos es menor en Chinstrap (412 g) que en Gentoo (805 g), lo que se refleja en una interacción significativa.
+```{webr}
+#| exercise: ej-fig-interaccion-anova
+#| envir: global
+#| warning: false
+#| fig-height: 3
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-fig-interaccion-anova"}
+```{webr}
+#| exercise: ej-fig-interaccion-anova
+#| solution: true
+pd |>
+  group_by(species, sex) |>
+  summarise(media = mean(body_mass_g), ee = sd(body_mass_g) / sqrt(n()), .groups = "drop") |>
+  ggplot(aes(species, media, colour = sex, group = sex)) +
+  geom_line() +
+  geom_pointrange(aes(ymin = media - ee, ymax = media + ee), size = 0.5) +
+  scale_colour_manual(values = c(female = "#e76f51", male = "#264653"), labels = c("Hembra", "Macho"), name = NULL) +
+  labs(x = NULL, y = "Masa media (g) ± error estándar")
+```
 :::
+
 
 ### Medias marginales estimadas y comparaciones
 
 `emmeans` calcula las medias del modelo y hace las comparaciones que interesan con corrección automática:
 
-```{webr}
+```{r}
 #| label: emmeans
+em <- emmeans(m_dos, ~ sex | species)
+em
+pairs(em)                          # macho - hembra dentro de cada especie
+```
+
+```{webr}
+#| include: false
 #| autorun: true
 #| warning: false
 em <- emmeans(m_dos, ~ sex | species)
@@ -408,11 +852,45 @@ pairs(em)                          # macho - hembra dentro de cada especie
 ```
 
 ```{webr}
-#| label: emmeans-especie
-#| autorun: true
+#| exercise: ej-emmeans
+#| envir: global
 #| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-emmeans"}
+```{webr}
+#| exercise: ej-emmeans
+#| solution: true
+em <- emmeans(m_dos, ~ sex | species)
+em
+pairs(em)                          # macho - hembra dentro de cada especie
+```
+:::
+
+
+```{r}
+#| label: emmeans-especie
 emmeans(m_dos, pairwise ~ species, adjust = "tukey")$contrasts
 ```
+
+```{webr}
+#| exercise: ej-emmeans-especie
+#| envir: global
+#| warning: false
+# Escribe aquí el código de arriba y pulsa «Ejecutar».
+
+```
+
+::: {.solution exercise="ej-emmeans-especie"}
+```{webr}
+#| exercise: ej-emmeans-especie
+#| solution: true
+emmeans(m_dos, pairwise ~ species, adjust = "tukey")$contrasts
+```
+:::
+
 
 ## Ejercicios
 
@@ -422,13 +900,19 @@ emmeans(m_dos, pairwise ~ species, adjust = "tukey")$contrasts
 4. **ANOVA.** Compara el largo de la aleta entre islas con un ANOVA de una vía. Verifica supuestos y haz Tukey.
 5. **Interacción.** ¿Hay interacción entre `species` y `island` sobre la masa? Nota: no todas las combinaciones existen; revisa con `table()`.
 
+```{webr}
+#| exercise: ej-libre
+#| envir: global
+#| warning: false
+# Resuelve aquí los ejercicios.
+
+```
+
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{webr}
+```{r}
 #| label: soluciones
-#| autorun: true
-#| warning: false
 # 1 y 2
 a <- lm(bill_length_mm ~ body_mass_g, data = penguins)
 b <- lm(bill_length_mm ~ body_mass_g + species, data = penguins)

@@ -14,7 +14,7 @@ Todo el código se ejecuta al construir el sitio, por lo que los resultados y la
 ## Cómo usar este curso
 
 - **Sigue el orden** si vienes de cero: cada módulo se apoya en los anteriores (los prerrequisitos están al inicio de cada cuaderno).
-- **Ejecuta el código aquí mismo:** cada bloque corre en tu navegador con [webR](https://docs.r-wasm.org/webr/latest/), sin instalar nada. Al abrir un módulo, R y sus paquetes tardan entre medio minuto y un minuto en cargar; después puedes cambiar el código y pulsar **Ejecutar**. Los bloques que instalan paquetes o se conectan a internet, y la parte NetCDF del módulo 9 (su paquete no existe para el navegador), se muestran fijos con el resultado que dieron al construir el libro.
+- **Practica aquí mismo:** debajo de cada ejemplo hay una caja **Practica aquí** donde escribes ese código y lo corres en tu navegador con [webR](https://docs.r-wasm.org/webr/latest/), sin instalar nada. Compara tu resultado con el del ejemplo; si te pierdes, **Ver solución** muestra el código completo. Al abrir un módulo, R y sus paquetes tardan entre medio minuto y un minuto en cargar. Los bloques que instalan paquetes o se conectan a internet, y la parte NetCDF del módulo 9 (su paquete no existe para el navegador), no tienen caja.
 - **Ejecuta el código** en RStudio o en Positron; copiar y pegar los bloques funciona porque los ejemplos usan datos incluidos en paquetes o simulados.
 - **Intenta los ejercicios** antes de abrir las soluciones plegables.
 - Si ya sabes R, entra directamente al módulo que necesites: los módulos 4 a 9 son bastante independientes entre sí.
