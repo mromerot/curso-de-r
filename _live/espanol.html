@@ -1,0 +1,41 @@
+<script>
+/* Textos de quarto-live en español. Corre sobre lo que la extensión va creando. */
+(function(){
+  var T={"R Code":"Código R","Run Code":"Ejecutar","Start Over":"Reiniciar","Show Hint":"Ver pista",
+         "Show Solution":"Ver solución","Hide Hint":"Ocultar pista","Hide Solution":"Ocultar solución",
+         "Loading webR...":"Cargando R en el navegador…","Downloading package:":"Descargando paquete:"};
+  function cambiar(raiz){
+    var w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),n;
+    while((n=w.nextNode())){var t=n.nodeValue.trim();if(T[t])n.nodeValue=n.nodeValue.replace(t,T[t]);}
+  }
+  function inicio(){cambiar(document.body);
+    new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(x){
+      if(x.nodeType===1)cambiar(x);else if(x.nodeType===3&&T[x.nodeValue.trim()])x.nodeValue=T[x.nodeValue.trim()];});
+      if(m.type==='characterData'&&T[m.target.nodeValue.trim()])m.target.nodeValue=T[m.target.nodeValue.trim()];});})
+      .observe(document.body,{childList:true,subtree:true,characterData:true});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inicio);else inicio();
+})();
+</script>
+<script>
+/* Vigía de carga: a veces una descarga de paquetes del repositorio de webR se queda detenida y
+   quarto-live no la reintenta. Si el mismo aviso «Descargando…» no cambia en 60 s, ofrece recargar. */
+(function(){
+  var ultimo='', desde=Date.now(), avisado=false;
+  setInterval(function(){
+    if(avisado)return;
+    var e=[].slice.call(document.querySelectorAll('div')).filter(function(d){
+      return d.children.length<2&&/Downloading|Descargando|Installing/.test(d.textContent);})[0];
+    var t=e?e.textContent.trim():'';
+    if(!t||t!==ultimo){ultimo=t;desde=Date.now();return;}
+    if(Date.now()-desde>60000){
+      avisado=true;
+      var a=document.createElement('div');
+      a.className='callout callout-style-default callout-warning';
+      a.style.cssText='position:fixed;right:1rem;bottom:4rem;max-width:22rem;z-index:2000;padding:.8rem 1rem;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.15)';
+      a.innerHTML='La descarga de los paquetes de R se detuvo. <button class="btn btn-sm btn-primary" style="margin-top:.5rem">Recargar la página</button>';
+      a.querySelector('button').onclick=function(){location.reload();};
+      document.body.appendChild(a);
+    }
+  },5000);
+})();
+</script>

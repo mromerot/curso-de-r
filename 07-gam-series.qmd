@@ -4,10 +4,29 @@ subtitle: "Minicurso de R · Módulo 7"
 description: "Relaciones no lineales con splines penalizados (mgcv) y análisis de series temporales: descomposición, autocorrelación, ARIMA y pronóstico."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, GAM, mgcv, series de tiempo, ARIMA]
+engine: knitr
+webr:
+  packages: [tidyverse, mgcv, forecast, tseries, patchwork, MASS]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(mgcv)
+  library(forecast)
+  library(tseries)
+  library(patchwork)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 4 horas · **Nivel:** avanzado · **Prerrequisitos:** Módulos 5 y 6.
@@ -24,8 +43,10 @@ Al terminar este cuaderno podrás:
 5. Reconocer **autocorrelación** y estacionariedad con `acf()` y la prueba de Dickey-Fuller.
 6. Ajustar un modelo **ARIMA**, diagnosticar sus residuos y generar **pronósticos** con incertidumbre.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(tidyverse)
 library(mgcv)        # gam()
 library(forecast)    # auto.arima(), forecast()
@@ -54,16 +75,20 @@ El grado de flexibilidad se resume en los **grados de libertad efectivos (edf)**
 
 `mcycle` (paquete `MASS`) contiene la aceleración de la cabeza de un maniquí (en g) a lo largo de los milisegundos posteriores a un impacto de motocicleta. Es una curva claramente no lineal:
 
-```{r}
+```{webr}
 #| label: datos-mcycle
+#| autorun: true
+#| warning: false
 mcycle <- MASS::mcycle
 glimpse(mcycle)
 ```
 
 Comparamos una recta, un polinomio de grado 10 y un GAM:
 
-```{r}
+```{webr}
 #| label: gam-ajuste
+#| autorun: true
+#| warning: false
 m_lin  <- lm(accel ~ times, data = mcycle)
 m_poli <- lm(accel ~ poly(times, 10), data = mcycle)
 m_gam  <- gam(accel ~ s(times), data = mcycle, method = "REML")
@@ -71,11 +96,12 @@ m_gam  <- gam(accel ~ s(times), data = mcycle, method = "REML")
 summary(m_gam)
 ```
 
-```{r}
+```{webr}
 #| label: fig-gam
-#| fig-cap: "Tres ajustes a los datos del choque. La recta (izquierda) no captura nada, el polinomio de grado 10 (centro) oscila y se dispara en los extremos y el GAM (derecha) sigue la curva sin oscilaciones artificiales."
 #| fig-height: 3.4
 #| fig-width: 10
+#| autorun: true
+#| warning: false
 nuevo <- tibble(times = seq(min(mcycle$times), max(mcycle$times), length.out = 200))
 
 graf <- function(modelo, titulo, color) {
@@ -91,26 +117,37 @@ graf <- function(modelo, titulo, color) {
 graf(m_lin, "Recta", "#e76f51") | graf(m_poli, "Polinomio grado 10", "#e9c46a") | graf(m_gam, "GAM", "#2a9d8f")
 ```
 
+::: {.pie-live}
+Tres ajustes a los datos del choque. La recta (izquierda) no captura nada, el polinomio de grado 10 (centro) oscila y se dispara en los extremos y el GAM (derecha) sigue la curva sin oscilaciones artificiales.
+:::
+
 ### Interpretar el resultado
 
 En `summary(m_gam)`, la tabla de **términos suaves** muestra el `edf` de `s(times)` y una prueba de si el efecto es distinto de una función constante. Un `edf` muy por encima de 1 confirma que la relación es fuertemente no lineal. El `R^2 ajustado` y la **desviación explicada** resumen el ajuste.
 
-```{r}
+```{webr}
 #| label: fig-efecto-suave
-#| fig-cap: "Efecto parcial estimado del tiempo, con banda de confianza del 95 %. Es la curva f(times) que el modelo aprendió, centrada en el promedio de la respuesta."
 #| fig-height: 3.2
+#| autorun: true
+#| warning: false
 plot(m_gam, shade = TRUE, shade.col = "#a8dadc", residuals = TRUE, pch = 16, cex = 0.5,
      xlab = "Tiempo (ms)", ylab = "f(times)")
 ```
+
+::: {.pie-live}
+Efecto parcial estimado del tiempo, con banda de confianza del 95 %. Es la curva f(times) que el modelo aprendió, centrada en el promedio de la respuesta.
+:::
 
 ### Diagnóstico
 
 `gam.check()` verifica la **suficiencia de la base** (`k`): si el valor `k-index` es bajo (< 1) con un valor p pequeño, hace falta aumentar `k` (el máximo de flexibilidad permitido). También muestra los residuos:
 
-```{r}
+```{webr}
 #| label: gam-check
 #| fig-height: 5
 #| fig-width: 8
+#| autorun: true
+#| warning: false
 gam.check(m_gam)
 ```
 
@@ -125,8 +162,10 @@ Aquí el `k-index` es 1,15 con un valor p alto, así que no hay señal de que `k
 
 Los GAM aceptan factores, covariables lineales y varios suavizadores. Con los datos de `iris` modelamos el ancho del pétalo según el largo, separando por especie con **suavizadores por nivel** (`by =`):
 
-```{r}
+```{webr}
 #| label: gam-factor
+#| autorun: true
+#| warning: false
 m_esp0 <- gam(Petal.Width ~ Species + s(Petal.Length), data = iris, method = "REML")
 m_esp1 <- gam(Petal.Width ~ Species + s(Petal.Length, by = Species), data = iris, method = "REML")
 
@@ -134,11 +173,12 @@ AIC(m_esp0, m_esp1)
 anova(m_esp0, m_esp1, test = "F")
 ```
 
-```{r}
+```{webr}
 #| label: fig-gam-factor
-#| fig-cap: "GAM con una curva distinta por especie (izquierda) frente a una curva común desplazada por especie (derecha)."
 #| fig-height: 3.4
 #| fig-width: 9
+#| autorun: true
+#| warning: false
 nd <- iris |> group_by(Species) |>
   reframe(Petal.Length = seq(min(Petal.Length), max(Petal.Length), length.out = 60))
 
@@ -154,14 +194,19 @@ graf_esp <- function(m, titulo) {
 graf_esp(m_esp1, "Una curva por especie") | graf_esp(m_esp0, "Curva común + efecto de especie")
 ```
 
+::: {.pie-live}
+GAM con una curva distinta por especie (izquierda) frente a una curva común desplazada por especie (derecha).
+:::
+
 ## 4. Otras familias de respuesta
 
 Como su nombre indica, los GAM son **generalizados**: admiten respuestas no normales con `family =`. Por ejemplo, `binomial` para presencia/ausencia, `poisson` o `nb` para conteos y `Gamma` para valores positivos y asimétricos. Simulamos la probabilidad de encontrar una especie según la profundidad, con un óptimo intermedio (una curva "campana" imposible de modelar bien con una recta logística):
 
-```{r}
+```{webr}
 #| label: fig-gam-binomial
-#| fig-cap: "Probabilidad de presencia de una especie según la profundidad. El GAM binomial recupera la forma de campana con un máximo hacia los 50 m."
 #| fig-height: 3.2
+#| autorun: true
+#| warning: false
 prof <- runif(400, 0, 120)
 p_real <- plogis(-1 - ((prof - 50) / 20)^2 + 2)
 presente <- rbinom(400, 1, p_real)
@@ -180,6 +225,10 @@ nd |> mutate(GAM = predict(m_bin, nd, type = "response"),
   labs(x = "Profundidad (m)", y = "Probabilidad de presencia")
 ```
 
+::: {.pie-live}
+Probabilidad de presencia de una especie según la profundidad. El GAM binomial recupera la forma de campana con un máximo hacia los 50 m.
+:::
+
 # Parte 2. Series de tiempo
 
 ## 5. Teoría: qué tiene de especial una serie de tiempo
@@ -196,25 +245,34 @@ $$
 
 Usamos la serie clásica de pasajeros aéreos internacionales (1949–1960, mensual):
 
-```{r}
+```{webr}
 #| label: ts-datos
+#| autorun: true
+#| warning: false
 class(AirPassengers)
 head(AirPassengers, 14)
 frequency(AirPassengers)     # 12 observaciones por año
 ```
 
-```{r}
+```{webr}
 #| label: fig-serie
-#| fig-cap: "Pasajeros aéreos mensuales (miles). La tendencia crece y la amplitud de la estacionalidad crece con ella, señal de un patrón multiplicativo."
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 autoplot(AirPassengers) +
   labs(x = NULL, y = "Pasajeros (miles)")
 ```
 
+::: {.pie-live}
+Pasajeros aéreos mensuales (miles). La tendencia crece y la amplitud de la estacionalidad crece con ella, señal de un patrón multiplicativo.
+:::
+
 Como la variación estacional crece con el nivel, se aplica el **logaritmo**, que convierte un patrón multiplicativo en aditivo y estabiliza la varianza:
 
-```{r}
+```{webr}
 #| label: log
+#| autorun: true
+#| warning: false
 lap <- log(AirPassengers)
 ```
 
@@ -222,33 +280,44 @@ lap <- log(AirPassengers)
 
 `stl()` separa tendencia, estacionalidad y residuo usando suavizado local (LOESS):
 
-```{r}
+```{webr}
 #| label: fig-stl
-#| fig-cap: "Descomposición STL del logaritmo de la serie: los datos, la tendencia (creciente), la estacionalidad (anual) y el residuo."
 #| fig-height: 5.5
+#| autorun: true
+#| warning: false
 autoplot(stl(lap, s.window = "periodic")) +
   labs(x = NULL)
 ```
+
+::: {.pie-live}
+Descomposición STL del logaritmo de la serie: los datos, la tendencia (creciente), la estacionalidad (anual) y el residuo.
+:::
 
 ## 6. Autocorrelación y estacionariedad
 
 La **función de autocorrelación (ACF)** mide la correlación de la serie consigo misma desplazada $k$ períodos (rezago $k$). La **PACF** mide la correlación en el rezago $k$ **después de descontar** los rezagos intermedios.
 
-```{r}
+```{webr}
 #| label: fig-acf
-#| fig-cap: "ACF (izquierda) y PACF (derecha) de la serie en logaritmos. La ACF decae lentamente, señal de no estacionariedad (tendencia)."
 #| fig-height: 3
 #| fig-width: 9
+#| autorun: true
+#| warning: false
 ggAcf(lap) + labs(title = "ACF") | ggPacf(lap) + labs(title = "PACF")
 ```
+
+::: {.pie-live}
+ACF (izquierda) y PACF (derecha) de la serie en logaritmos. La ACF decae lentamente, señal de no estacionariedad (tendencia).
+:::
 
 La mayoría de los modelos ARIMA exigen una serie **estacionaria** (media y varianza constantes en el tiempo). Una tendencia o una estacionalidad la violan. Se corrige **diferenciando**: restar cada valor de su anterior ($\Delta y_t = y_t - y_{t-1}$) elimina la tendencia, y restar el valor del mismo mes del año anterior ($y_t - y_{t-12}$) elimina la estacionalidad.
 
 Para decidir cuántas diferencias hacen falta se usan pruebas de raíz unitaria. La prueba **KPSS** tiene como hipótesis nula que la serie **es** estacionaria (un valor p pequeño indica lo contrario), y las funciones `ndiffs()` y `nsdiffs()` de `forecast` sugieren el número de diferencias regulares y estacionales:
 
-```{r}
+```{webr}
 #| label: kpss
 #| warning: false
+#| autorun: true
 kpss.test(lap)$p.value                               # serie original: se rechaza estacionariedad
 kpss.test(diff(diff(lap, lag = 12)))$p.value         # tras ambas diferencias: no se rechaza
 
@@ -260,14 +329,19 @@ c(regulares = ndiffs(lap), estacionales = nsdiffs(lap))
 La prueba ADF (`tseries::adf.test()`) tiene como hipótesis nula que hay una raíz unitaria, pero su regresión incluye una **tendencia lineal**, así que con una serie que tiene tendencia determinística y estacionalidad puede rechazar la hipótesis nula (`p = 0.01` con `adf.test(lap)`) aunque la serie claramente no sea estacionaria, como muestran la ACF, el gráfico y KPSS. Ninguna prueba sustituye mirar los datos: úsalas en conjunto.
 :::
 
-```{r}
+```{webr}
 #| label: fig-diff
-#| fig-cap: "Serie en logaritmos (arriba) y tras las diferencias regular y estacional (abajo). La segunda oscila alrededor de cero con amplitud estable."
 #| fig-height: 4.5
+#| autorun: true
+#| warning: false
 p1 <- autoplot(lap) + labs(x = NULL, y = "log(pasajeros)")
 p2 <- autoplot(diff(diff(lap, lag = 12))) + labs(x = NULL, y = "Diferenciada")
 p1 / p2
 ```
+
+::: {.pie-live}
+Serie en logaritmos (arriba) y tras las diferencias regular y estacional (abajo). La segunda oscila alrededor de cero con amplitud estable.
+:::
 
 ## 7. Modelos ARIMA
 
@@ -279,8 +353,10 @@ Un modelo **ARIMA(p, d, q)** combina tres ideas:
 
 Con estacionalidad se agrega una parte estacional $(P, D, Q)_m$, con $m$ el período (12 para datos mensuales). `auto.arima()` elige los órdenes por AIC:
 
-```{r}
+```{webr}
 #| label: arima
+#| autorun: true
+#| warning: false
 m_arima <- auto.arima(lap)
 summary(m_arima)
 ```
@@ -289,21 +365,27 @@ summary(m_arima)
 
 Un buen modelo deja residuos sin autocorrelación (**ruido blanco**). La prueba de **Ljung-Box** tiene como hipótesis nula que no hay autocorrelación: buscamos un valor p **grande**.
 
-```{r}
+```{webr}
 #| label: fig-residuos-arima
-#| fig-cap: "Diagnóstico del modelo ARIMA: residuos en el tiempo, su ACF y su histograma."
 #| fig-height: 4.5
+#| autorun: true
+#| warning: false
 checkresiduals(m_arima)
 ```
+
+::: {.pie-live}
+Diagnóstico del modelo ARIMA: residuos en el tiempo, su ACF y su histograma.
+:::
 
 ### Pronóstico
 
 Para pronosticar en la **escala original** (pasajeros y no su logaritmo) se le pasa a `auto.arima()` la transformación `lambda = 0` (logaritmo) y la función devuelve los pronósticos ya destransformados:
 
-```{r}
+```{webr}
 #| label: fig-pronostico
-#| fig-cap: "Pronóstico a 24 meses (en la escala original) con intervalos de predicción del 80 % y 95 %. La incertidumbre crece con el horizonte."
 #| fig-height: 3.4
+#| autorun: true
+#| warning: false
 m_orig <- auto.arima(AirPassengers, lambda = 0)     # mismo modelo, con transformación logarítmica incluida
 pron <- forecast(m_orig, h = 24)
 
@@ -311,12 +393,18 @@ autoplot(pron) +
   labs(title = NULL, x = NULL, y = "Pasajeros (miles)")
 ```
 
+::: {.pie-live}
+Pronóstico a 24 meses (en la escala original) con intervalos de predicción del 80 % y 95 %. La incertidumbre crece con el horizonte.
+:::
+
 ### Validar el pronóstico
 
 La mejor forma de evaluar un modelo predictivo es **reservar el final de la serie**, ajustar con lo demás y comparar con lo que realmente ocurrió:
 
-```{r}
+```{webr}
 #| label: validacion
+#| autorun: true
+#| warning: false
 entrena <- window(AirPassengers, end = c(1958, 12))
 prueba  <- window(AirPassengers, start = c(1959, 1))
 
@@ -330,10 +418,11 @@ El error de la fila `Test set` (datos que el modelo no vio) es el que importa. E
 
 Los GAM también sirven para modelar la **tendencia y la estacionalidad** de una serie como funciones suaves del tiempo y de la posición dentro del año, con una base **cíclica** (`bs = "cc"`) para que diciembre conecte con enero:
 
-```{r}
+```{webr}
 #| label: gam-serie
-#| fig-cap: "GAM con tendencia suave más ciclo estacional anual, ajustado a los pasajeros (escala log)."
 #| fig-height: 3.2
+#| autorun: true
+#| warning: false
 df <- tibble(t = as.numeric(time(lap)), mes = as.numeric(cycle(lap)), y = as.numeric(lap))
 
 m_gts <- gam(y ~ s(t, k = 10) + s(mes, bs = "cc", k = 12), data = df, method = "REML",
@@ -348,6 +437,10 @@ df |> mutate(ajuste = fitted(m_gts)) |>
 summary(m_gts)$r.sq
 ```
 
+::: {.pie-live}
+GAM con tendencia suave más ciclo estacional anual, ajustado a los pasajeros (escala log).
+:::
+
 Este enfoque es flexible para series con datos faltantes o fechas irregulares, y permite agregar covariables (temperatura, precipitación) fácilmente, pero no modela la autocorrelación residual: revisa siempre el ACF de los residuos.
 
 ## Ejercicios
@@ -361,9 +454,11 @@ Este enfoque es flexible para series con datos faltantes o fechas irregulares, y
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
 #| label: soluciones
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 # 1
 g5  <- gam(accel ~ s(times, k = 5),  data = mcycle, method = "REML")
 g30 <- gam(accel ~ s(times, k = 30), data = mcycle, method = "REML")

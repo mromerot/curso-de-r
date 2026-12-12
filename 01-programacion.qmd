@@ -4,10 +4,26 @@ subtitle: "Minicurso de R · Módulo 1"
 description: "Condicionales, bucles, la familia apply y funciones propias, con simulaciones y una comparación de velocidad."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, programación, funciones, bucles]
+engine: knitr
+webr:
+  packages: [ggplot2, dplyr]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(dplyr)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 1,5 horas · **Nivel:** principiante–intermedio · **Prerrequisitos:** Módulo 0 (vectores y comparaciones).
@@ -23,8 +39,10 @@ Al terminar este cuaderno podrás:
 4. Escribir **funciones** propias con argumentos por defecto y validaciones.
 5. Elegir entre bucle y vectorización según legibilidad y velocidad.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(ggplot2)
 library(dplyr)
 set.seed(2026)
@@ -34,8 +52,10 @@ set.seed(2026)
 
 Una **estructura de control** decide qué código se ejecuta. La más común es `if`/`else if`/`else`, que evalúa una condición lógica de longitud 1:
 
-```{r}
+```{webr}
 #| label: if
+#| autorun: true
+#| warning: false
 clasificar_lluvia <- function(mm) {
   if (mm < 1) {
     "sin lluvia"
@@ -55,8 +75,10 @@ clasificar_lluvia(80)
 
 Pero `if` **no está vectorizado**: si le das un vector de condiciones dará un error. Para vectores se usa `ifelse()`, o mejor `dplyr::case_when()` cuando hay varias categorías:
 
-```{r}
+```{webr}
 #| label: ifelse
+#| autorun: true
+#| warning: false
 lluvia <- c(0, 3, 12, 55, 8, 0.5, 120)
 
 ifelse(lluvia > 10, "alta", "baja")
@@ -71,8 +93,10 @@ case_when(
 
 `switch()` elige entre opciones nombradas y es útil dentro de funciones:
 
-```{r}
+```{webr}
 #| label: switch
+#| autorun: true
+#| warning: false
 resumen <- function(x, tipo = c("media", "mediana", "maximo")) {
   tipo <- match.arg(tipo)
   switch(tipo,
@@ -89,8 +113,10 @@ resumen(lluvia)            # usa la primera opción por defecto
 
 Un bucle repite un bloque de código. `for` recorre una secuencia, `while` repite mientras se cumpla una condición y `repeat` repite hasta un `break` explícito.
 
-```{r}
+```{webr}
 #| label: for
+#| autorun: true
+#| warning: false
 for (i in 1:3) {
   cat("Iteración", i, "\n")
 }
@@ -101,8 +127,10 @@ for (p in paises) {
 }
 ```
 
-```{r}
+```{webr}
 #| label: while
+#| autorun: true
+#| warning: false
 # ¿Cuántos años tarda una población de 1000 en superar 5000 si crece 3% anual?
 poblacion <- 1000
 anios <- 0
@@ -122,10 +150,11 @@ Cuando llenes un vector dentro de un bucle, créalo antes con su tamaño final (
 
 Una caminata aleatoria suma pasos de +1 o -1 elegidos al azar. Es un modelo básico de difusión y de series de tiempo.
 
-```{r}
+```{webr}
 #| label: fig-caminata
-#| fig-cap: "Cinco caminatas aleatorias de 200 pasos, simuladas con un bucle."
 #| fig-height: 3.5
+#| autorun: true
+#| warning: false
 caminata <- function(n_pasos) {
   posicion <- numeric(n_pasos)          # se reserva el espacio
   for (t in 2:n_pasos) {
@@ -146,6 +175,10 @@ ggplot(trayectorias, aes(paso, posicion, colour = id)) +
   theme_minimal(base_size = 12)
 ```
 
+::: {.pie-live}
+Cinco caminatas aleatorias de 200 pasos, simuladas con un bucle.
+:::
+
 ## 3. La familia apply
 
 Escribir un `for` para aplicar una función a cada elemento es tan común que R ofrece atajos que devuelven el resultado directamente:
@@ -158,8 +191,10 @@ Escribir un `for` para aplicar una función a cada elemento es tan común que R 
 | `Map(f, x, y)` | lista | Cuando `f` recibe varios argumentos en paralelo |
 | `apply(m, MARGIN, f)` | vector | Filas (1) o columnas (2) de una matriz |
 
-```{r}
+```{webr}
 #| label: apply
+#| autorun: true
+#| warning: false
 lista_notas <- list(ana = c(4.5, 3.8, 4.2), beto = c(3.0, 3.5), carla = c(5.0, 4.8, 4.9, 4.7))
 
 sapply(lista_notas, mean)
@@ -167,8 +202,10 @@ vapply(lista_notas, length, FUN.VALUE = integer(1))
 lapply(lista_notas, range)
 ```
 
-```{r}
+```{webr}
 #| label: apply-matriz
+#| autorun: true
+#| warning: false
 m <- matrix(c(2, 4, 6, 8, 10, 12), nrow = 2)
 apply(m, 1, sum)    # suma por fila
 apply(m, 2, sum)    # suma por columna
@@ -176,8 +213,10 @@ apply(m, 2, sum)    # suma por columna
 
 Para agrupar y resumir datos tabulares, `dplyr` es más legible que `tapply()` o `aggregate()`:
 
-```{r}
+```{webr}
 #| label: tapply-dplyr
+#| autorun: true
+#| warning: false
 # Con base R
 tapply(iris$Sepal.Length, iris$Species, mean)
 
@@ -200,8 +239,10 @@ nombre <- function(argumento1, argumento2 = valor_por_defecto) {
 
 Ejemplo: el **coeficiente de variación** ($CV = s/\bar{x}$) con validaciones y manejo de faltantes:
 
-```{r}
+```{webr}
 #| label: funcion-cv
+#| autorun: true
+#| warning: false
 coef_variacion <- function(x, na.rm = TRUE, porcentaje = FALSE) {
   stopifnot(is.numeric(x))
   cv <- sd(x, na.rm = na.rm) / mean(x, na.rm = na.rm)
@@ -214,8 +255,10 @@ coef_variacion(c(10, 12, 9, 11), porcentaje = TRUE)
 
 Una función puede devolver varios valores dentro de una lista y aceptar `...` para pasar argumentos a otras funciones:
 
-```{r}
+```{webr}
 #| label: funcion-lista
+#| autorun: true
+#| warning: false
 resumen_completo <- function(x, ...) {
   list(n = length(x),
        media = mean(x, ...),
@@ -229,10 +272,11 @@ resumen_completo(c(10, 12, 9, 11, 13, 8), na.rm = TRUE)
 
 Los bucles de R son correctos pero suelen ser más lentos que las operaciones vectorizadas. Comparemos tres formas de calcular el cuadrado de un millón de números:
 
-```{r}
+```{webr}
 #| label: fig-velocidad
-#| fig-cap: "Tiempo de cálculo (en escala logarítmica) de tres formas de elevar al cuadrado un millón de números."
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 n <- 1e6
 x <- runif(n)
 
@@ -256,6 +300,10 @@ tibble(metodo = c("Bucle que agranda el vector\n(extrapolado)", "Bucle con espac
   theme_minimal(base_size = 12)
 ```
 
+::: {.pie-live}
+Tiempo de cálculo (en escala logarítmica) de tres formas de elevar al cuadrado un millón de números.
+:::
+
 La regla práctica es: **primero claridad, luego velocidad**. Usa operaciones vectorizadas siempre que existan; usa `for` cuando cada paso depende del anterior (como en la caminata aleatoria) y usa `sapply`/`lapply` para repetir una función sobre elementos independientes.
 
 ## Ejercicios
@@ -268,8 +316,10 @@ La regla práctica es: **primero claridad, luego velocidad**. Usa operaciones ve
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
 #| label: soluciones
+#| autorun: true
+#| warning: false
 signo <- function(x) {
   if (x > 0) "positivo" else if (x < 0) "negativo" else "cero"
 }

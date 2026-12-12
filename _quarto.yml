@@ -34,7 +34,9 @@ execute:
   message: false
 
 format:
-  html:
+  live-html:
+    css: _live/live.css
+    include-after-body: _live/espanol.html
     theme: cosmo
     toc: true
     fig-align: center

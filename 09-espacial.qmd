@@ -4,10 +4,32 @@ subtitle: "Minicurso de R · Módulo 9"
 description: "Datos geográficos en R con sf y terra: coordenadas y proyecciones, mapas, operaciones espaciales, ráster, archivos NetCDF y autocorrelación espacial (índice de Moran)."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, espacial, sf, terra, NetCDF, mapas]
+engine: knitr
+webr:
+  packages: [tidyverse, sf, terra, patchwork, units]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(sf)
+  library(terra)
+  library(patchwork)
+})
+set.seed(2026)
+
+theme_set(theme_minimal(base_size = 12))
+sf_use_s2(FALSE)   # geometrías planas para simplificar los ejemplos
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 4 horas · **Nivel:** intermedio–avanzado · **Prerrequisitos:** Módulos 2 y 3; el Módulo 8 ayuda a entender la matriz de vecindad.
@@ -69,8 +91,10 @@ Calcular distancias o áreas con coordenadas en grados da resultados sin sentido
 
 Un objeto `sf` es un `data.frame` con una columna especial de geometría. Se trabaja con los verbos de `dplyr` que ya conoces. Empezamos creando puntos desde una tabla con coordenadas:
 
-```{r}
+```{webr}
 #| label: crear-puntos
+#| autorun: true
+#| warning: false
 ciudades <- tibble(
   ciudad = c("Bogotá", "Medellín", "Cali", "Barranquilla", "Cartagena", "Tumaco", "Bucaramanga"),
   lon    = c(-74.08, -75.57, -76.53, -74.78, -75.51, -78.75, -73.12),
@@ -84,8 +108,10 @@ pts
 
 Guardar y leer un archivo espacial (usa GeoPackage, más moderno que el Shapefile porque no trunca los nombres de columna ni genera varios archivos):
 
-```{r}
+```{webr}
 #| label: guardar
+#| autorun: true
+#| warning: false
 archivo <- tempfile(fileext = ".gpkg")
 st_write(pts, archivo, quiet = TRUE)
 st_read(archivo, quiet = TRUE) |> head(3)
@@ -93,8 +119,10 @@ st_read(archivo, quiet = TRUE) |> head(3)
 
 ### Transformar el CRS y medir distancias
 
-```{r}
+```{webr}
 #| label: distancias
+#| autorun: true
+#| warning: false
 pts_m <- st_transform(pts, 3116)        # a metros (MAGNA-SIRGAS Colombia Bogotá)
 
 d <- st_distance(pts_m)                 # matriz de distancias (en metros)
@@ -108,23 +136,30 @@ La matriz de distancias es una matriz simétrica como la de adyacencia del Módu
 
 Para los polígonos usamos los 100 condados de Carolina del Norte que vienen con `sf`, con datos de nacimientos y de síndrome de muerte súbita del lactante (SMSL):
 
-```{r}
+```{webr}
 #| label: nc
+#| autorun: true
+#| warning: false
 nc <- st_read(system.file("shape/nc.shp", package = "sf"), quiet = TRUE)
 nc <- nc |> mutate(tasa_smsl79 = SID79 / BIR79 * 1000)      # casos por 1000 nacimientos
 st_crs(nc)$input
 head(select(nc, NAME, BIR79, SID79, tasa_smsl79), 3)
 ```
 
-```{r}
+```{webr}
 #| label: fig-mapa
-#| fig-cap: "Tasa de síndrome de muerte súbita del lactante en 1979 por condado de Carolina del Norte (casos por 1000 nacimientos)."
 #| fig-height: 3.4
+#| autorun: true
+#| warning: false
 ggplot(nc) +
   geom_sf(aes(fill = tasa_smsl79), colour = "white", linewidth = 0.2) +
   scale_fill_viridis_c(option = "magma", direction = -1, name = "Casos por\n1000 nac.") +
   theme_void()
 ```
+
+::: {.pie-live}
+Tasa de síndrome de muerte súbita del lactante en 1979 por condado de Carolina del Norte (casos por 1000 nacimientos).
+:::
 
 ## 3. Operaciones espaciales
 
@@ -139,10 +174,11 @@ Las operaciones espaciales combinan geometrías. Las más usadas:
 | Centroide | `st_centroid()` | punto central de un polígono |
 | Vecinos | `st_touches()`, `st_is_within_distance()` | polígonos adyacentes |
 
-```{r}
+```{webr}
 #| label: fig-buffer
-#| fig-cap: "Zonas de influencia de 250 km alrededor de tres ciudades. Las intersecciones muestran dónde se traslapan."
 #| fig-height: 3.6
+#| autorun: true
+#| warning: false
 tres <- pts_m |> filter(ciudad %in% c("Bogotá", "Medellín", "Cali"))
 zonas <- st_buffer(tres, dist = 250000)         # 250 km, porque el CRS está en metros
 
@@ -154,10 +190,16 @@ ggplot() +
   theme_void()
 ```
 
+::: {.pie-live}
+Zonas de influencia de 250 km alrededor de tres ciudades. Las intersecciones muestran dónde se traslapan.
+:::
+
 Una **unión espacial** transfiere atributos entre capas según su posición. Ejemplo: ¿en qué condado cae cada punto? (aquí, tres coordenadas de ejemplo).
 
-```{r}
+```{webr}
 #| label: st-join
+#| autorun: true
+#| warning: false
 puntos_nc <- st_as_sf(tibble(sitio = c("A", "B", "C"),
                              lon = c(-80.0, -78.5, -82.5), lat = c(36.2, 35.6, 35.6)),
                       coords = c("lon", "lat"), crs = st_crs(nc))
@@ -169,28 +211,37 @@ st_join(puntos_nc, nc["NAME"])
 
 Un ráster es una cuadrícula de celdas con un valor cada una. `terra` incluye un ejemplo: la elevación de Luxemburgo.
 
-```{r}
+```{webr}
 #| label: raster
+#| autorun: true
+#| warning: false
 elev <- rast(system.file("ex/elev.tif", package = "terra"))
 lux  <- vect(system.file("ex/lux.shp", package = "terra"))    # cantones (vector)
 
 elev
 ```
 
-```{r}
+```{webr}
 #| label: fig-raster
-#| fig-cap: "Elevación de Luxemburgo (m) con los límites de sus cantones."
 #| fig-height: 4
+#| autorun: true
+#| warning: false
 plot(elev, col = hcl.colors(50, "terrain"), main = "")
 plot(lux, add = TRUE, border = "grey20", lwd = 0.8)
 ```
+
+::: {.pie-live}
+Elevación de Luxemburgo (m) con los límites de sus cantones.
+:::
 
 ### Estadísticas y álgebra de mapas
 
 Con los ráster se opera igual que con vectores numéricos: `elev * 2`, `elev > 400` o `log(elev)` operan celda por celda (**álgebra de mapas**). Para resumir por polígonos se usa `extract()` con una función:
 
-```{r}
+```{webr}
 #| label: extract
+#| autorun: true
+#| warning: false
 global(elev, c("min", "mean", "max"), na.rm = TRUE)
 
 por_canton <- extract(elev, lux, fun = mean, na.rm = TRUE)
@@ -200,11 +251,12 @@ as.data.frame(lux)[, c("NAME_2", "elev_media")] |> arrange(desc(elev_media)) |> 
 
 Derivadas del terreno como la pendiente se calculan con `terrain()`, y `crop()` y `mask()` recortan un ráster por una zona:
 
-```{r}
+```{webr}
 #| label: fig-terreno
-#| fig-cap: "Pendiente del terreno (izquierda) y elevación recortada al cantón de mayor altitud media (derecha)."
 #| fig-height: 3.4
 #| fig-width: 9
+#| autorun: true
+#| warning: false
 pendiente <- terrain(elev, v = "slope", unit = "degrees")
 
 canton <- lux[which.max(lux$elev_media), ]
@@ -215,10 +267,16 @@ plot(pendiente, col = hcl.colors(50, "Reds", rev = TRUE), main = "Pendiente (°)
 plot(recorte, col = hcl.colors(50, "terrain"), main = paste("Elevación:", canton$NAME_2))
 ```
 
+::: {.pie-live}
+Pendiente del terreno (izquierda) y elevación recortada al cantón de mayor altitud media (derecha).
+:::
+
 Para el **muestreo en puntos** (por ejemplo, la elevación en estaciones), se usa `extract()` con las coordenadas:
 
-```{r}
+```{webr}
 #| label: extract-puntos
+#| autorun: true
+#| warning: false
 estaciones <- vect(cbind(lon = c(6.0, 6.2, 6.4), lat = c(49.6, 49.8, 50.0)), crs = "EPSG:4326")
 extract(elev, estaciones)
 ```
@@ -343,8 +401,10 @@ donde $w_{ij}$ indica si $i$ y $j$ son **vecinos**: exactamente la **matriz de a
 
 Lo calculamos "a mano" con la matriz de vecinos por contigüidad, y evaluamos su significancia con una **prueba de permutación** (Módulo 4):
 
-```{r}
+```{webr}
 #| label: moran
+#| autorun: true
+#| warning: false
 vecinos <- st_touches(nc)                              # lista de vecinos por condado
 W <- matrix(0, nrow(nc), nrow(nc))
 for (i in seq_along(vecinos)) W[i, vecinos[[i]]] <- 1
@@ -362,22 +422,28 @@ I_perm <- replicate(5000, moran(sample(x), W))         # se barajan los valores 
 c(I = I_obs, esperado_H0 = -1 / (length(x) - 1), valor_p = mean(I_perm >= I_obs))
 ```
 
-```{r}
+```{webr}
 #| label: fig-moran
-#| fig-cap: "Distribución del índice de Moran si los valores se repartieran al azar entre los condados (5000 permutaciones). El valor observado (línea roja) es extremo, así que hay autocorrelación espacial positiva."
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 ggplot(tibble(I_perm), aes(I_perm)) +
   geom_histogram(bins = 40, fill = "grey70", colour = "white") +
   geom_vline(xintercept = I_obs, colour = "#e76f51", linewidth = 1) +
   labs(x = "Índice de Moran bajo H0", y = "Frecuencia")
 ```
 
+::: {.pie-live}
+Distribución del índice de Moran si los valores se repartieran al azar entre los condados (5000 permutaciones). El valor observado (línea roja) es extremo, así que hay autocorrelación espacial positiva.
+:::
+
 Un **diagrama de dispersión de Moran** compara el valor de cada condado con el **promedio de sus vecinos** (el "rezago espacial"); la pendiente de la recta es aproximadamente $I$:
 
-```{r}
+```{webr}
 #| label: fig-moran-scatter
-#| fig-cap: "Diagrama de dispersión de Moran: valor del condado (eje x, centrado) frente al promedio de sus vecinos (eje y). La pendiente positiva confirma que condados con tasas altas tienden a rodearse de condados con tasas altas."
 #| fig-height: 3.4
+#| autorun: true
+#| warning: false
 z <- x - mean(x)
 tibble(z = z, rezago = as.numeric(W %*% z)) |>
   ggplot(aes(z, rezago)) +
@@ -386,6 +452,10 @@ tibble(z = z, rezago = as.numeric(W %*% z)) |>
   geom_smooth(method = "lm", se = FALSE, colour = "#e76f51") +
   labs(x = "Tasa (centrada)", y = "Promedio de vecinos")
 ```
+
+::: {.pie-live}
+Diagrama de dispersión de Moran: valor del condado (eje x, centrado) frente al promedio de sus vecinos (eje y). La pendiente positiva confirma que condados con tasas altas tienden a rodearse de condados con tasas altas.
+:::
 
 ::: {.callout-note}
 Para trabajo aplicado, el paquete `spdep` ofrece `moran.test()`, indicadores locales (LISA) y modelos de regresión espacial. Se implementó a mano aquí para ver que el índice no es más que una correlación entre cada valor y el de sus vecinos.
@@ -403,9 +473,27 @@ Para trabajo aplicado, el paquete `spdep` ofrece `moran.test()`, indicadores loc
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Recrea en el navegador el ráster `tsm` de la sección NetCDF (ncdf4 no existe en webR); lo usan las soluciones.
+lon <- seq(-82, -77, by = 0.5); lat <- seq(1, 8, by = 0.5); meses <- 0:59
+tsm <- rast(nrows = length(lat), ncols = length(lon), nlyrs = length(meses),
+            xmin = -82.25, xmax = -76.75, ymin = 0.75, ymax = 8.25)
+for (k in seq_along(meses)) {
+  base <- 28 - 0.35 * (lat - 1); ciclo <- 1.2 * sin(2 * pi * meses[k] / 12)
+  evento <- if (meses[k] %in% 24:33) 2.6 - 0.35 * (lat - 1) else 0 * lat
+  m <- outer(base + evento, rep(1, length(lon))) + ciclo + rnorm(length(lon) * length(lat), sd = 0.15)
+  tsm[[k]] <- rast(m[nrow(m):1, ], extent = ext(tsm))
+}
+```
+
+```{webr}
 #| label: soluciones
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 # 1
 d_km <- st_distance(pts_m[pts_m$ciudad == "Tumaco", ], pts_m[pts_m$ciudad == "Bogotá", ]) |> units::set_units(km)
 d_km                                   # con coordenadas proyectadas (metros)

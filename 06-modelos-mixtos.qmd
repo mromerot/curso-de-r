@@ -4,10 +4,30 @@ subtitle: "Minicurso de R · Módulo 6"
 description: "Por qué ignorar la dependencia entre observaciones es un error, cómo modelarla con efectos aleatorios (lme4 y nlme) y cómo interpretar los resultados en diseños de medidas repetidas."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, modelos mixtos, lme4, nlme, medidas repetidas]
+engine: knitr
+webr:
+  packages: [tidyverse, lme4, lmerTest, nlme, performance, patchwork, knitr]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(lme4)
+  library(lmerTest)
+  library(nlme)
+  library(performance)
+  library(patchwork)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 4 horas · **Nivel:** avanzado · **Prerrequisitos:** Módulo 5 (regresión y ANOVA).
@@ -25,8 +45,10 @@ Al terminar este cuaderno podrás:
 6. Explicar la relación entre un modelo mixto, el ANOVA de medidas repetidas y la prueba t pareada.
 7. Ajustar un modelo **no lineal mixto** con `nlme`.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(tidyverse)
 library(lme4)        # lmer(): modelos mixtos
 library(lmerTest)    # valores p para lmer
@@ -70,16 +92,19 @@ Los $\beta$ son los efectos fijos (el promedio de la población). Los $b_j$ son 
 
 `sleepstudy` reúne el tiempo de reacción medio (en ms) de 18 conductores de camión durante 10 días en que solo durmieron 3 horas por noche (Belenky et al., 2003).
 
-```{r}
+```{webr}
 #| label: datos
+#| autorun: true
+#| warning: false
 data(sleepstudy)
 as_tibble(sleepstudy)
 ```
 
-```{r}
+```{webr}
 #| label: fig-espagueti
-#| fig-cap: "Tiempo de reacción de cada sujeto (líneas grises) y tendencia promedio (línea roja). Los sujetos difieren en el nivel inicial y en la velocidad con que se deterioran."
 #| fig-height: 3.6
+#| autorun: true
+#| warning: false
 ggplot(sleepstudy, aes(Days, Reaction, group = Subject)) +
   geom_line(colour = "grey60") +
   geom_smooth(aes(group = 1), method = "lm", colour = "#e76f51", linewidth = 1.2, se = FALSE) +
@@ -87,10 +112,15 @@ ggplot(sleepstudy, aes(Days, Reaction, group = Subject)) +
   labs(x = "Días de privación de sueño", y = "Tiempo de reacción (ms)")
 ```
 
-```{r}
+::: {.pie-live}
+Tiempo de reacción de cada sujeto (líneas grises) y tendencia promedio (línea roja). Los sujetos difieren en el nivel inicial y en la velocidad con que se deterioran.
+:::
+
+```{webr}
 #| label: fig-por-sujeto
-#| fig-cap: "Regresión por sujeto. Las pendientes e interceptos varían mucho: es justo la variación que un modelo con efectos aleatorios busca capturar."
 #| fig-height: 5
+#| autorun: true
+#| warning: false
 ggplot(sleepstudy, aes(Days, Reaction)) +
   geom_point(size = 1) +
   geom_smooth(method = "lm", se = FALSE, colour = "#264653", linewidth = 0.6) +
@@ -99,12 +129,18 @@ ggplot(sleepstudy, aes(Days, Reaction)) +
   labs(x = "Días", y = "Reacción (ms)")
 ```
 
+::: {.pie-live}
+Regresión por sujeto. Las pendientes e interceptos varían mucho: es justo la variación que un modelo con efectos aleatorios busca capturar.
+:::
+
 ## 3. Ignorar la dependencia: ¿cuánto importa?
 
 Comparemos tres modelos para el efecto de los días:
 
-```{r}
+```{webr}
 #| label: tres-modelos
+#| autorun: true
+#| warning: false
 m_lm  <- lm(Reaction ~ Days, data = sleepstudy)                      # ignora los sujetos
 m_int <- lmer(Reaction ~ Days + (1 | Subject), data = sleepstudy)    # intercepto aleatorio
 m_pen <- lmer(Reaction ~ Days + (Days | Subject), data = sleepstudy) # intercepto y pendiente aleatorios
@@ -126,8 +162,10 @@ La pendiente estimada es la misma en los tres modelos, pero su **error estándar
 
 La sintaxis de `lmer()` agrega los efectos aleatorios entre paréntesis: `(efecto | grupo)`.
 
-```{r}
+```{webr}
 #| label: lmer-int
+#| autorun: true
+#| warning: false
 summary(m_int)
 ```
 
@@ -146,8 +184,10 @@ $$
 
 Un ICC alto indica que las observaciones del mismo grupo se parecen mucho y que ignorar la estructura sería grave.
 
-```{r}
+```{webr}
 #| label: icc
+#| autorun: true
+#| warning: false
 icc(m_int)
 confint(m_int, parm = "Days", method = "Wald")
 ```
@@ -156,8 +196,10 @@ confint(m_int, parm = "Days", method = "Wald")
 
 Como los sujetos no solo difieren en el nivel de partida sino también en **cuánto se deterioran**, permitimos que la pendiente varíe:
 
-```{r}
+```{webr}
 #| label: lmer-pen
+#| autorun: true
+#| warning: false
 summary(m_pen)
 VarCorr(m_pen)
 ```
@@ -168,8 +210,10 @@ VarCorr(m_pen)
 
 Para comparar modelos **anidados que difieren en efectos aleatorios**, se ajustan por máxima verosimilitud restringida (REML, por defecto) y se comparan con una prueba de razón de verosimilitudes. Con `anova()` sobre los modelos, `lmerTest` los reajusta automáticamente cuando hace falta:
 
-```{r}
+```{webr}
 #| label: comparar-mixtos
+#| autorun: true
+#| warning: false
 anova(m_int, m_pen, refit = FALSE)
 AIC(m_int, m_pen)
 ```
@@ -180,10 +224,11 @@ El modelo con pendiente aleatoria ajusta mucho mejor, y como consecuencia, los i
 
 Los **BLUPs** (*best linear unbiased predictors*) son las desviaciones estimadas de cada sujeto respecto al promedio. Se pueden ver como un gráfico tipo "oruga":
 
-```{r}
+```{webr}
 #| label: fig-blups
-#| fig-cap: "Desviaciones estimadas de cada sujeto (BLUPs) respecto al intercepto (izquierda) y a la pendiente (derecha) promedios. Los sujetos 309 y 337 son los extremos en el intercepto, y el 335 y el 308 en la pendiente."
 #| fig-height: 4.6
+#| autorun: true
+#| warning: false
 re <- ranef(m_pen)$Subject |>
   as_tibble(rownames = "Subject") |>
   rename(Intercepto = `(Intercept)`, Pendiente = Days) |>
@@ -199,14 +244,19 @@ ggplot(re, aes(desviacion, Subject)) +
   labs(x = "Desviación respecto al promedio", y = NULL)
 ```
 
+::: {.pie-live}
+Desviaciones estimadas de cada sujeto (BLUPs) respecto al intercepto (izquierda) y a la pendiente (derecha) promedios. Los sujetos 309 y 337 son los extremos en el intercepto, y el 335 y el 308 en la pendiente.
+:::
+
 ### Predicciones por sujeto: el efecto de "encogimiento"
 
 Los modelos mixtos **suavizan** las estimaciones de cada sujeto hacia el promedio poblacional, en especial cuando hay pocos datos (*shrinkage*). Compara la regresión por separado con la que ofrece el modelo mixto:
 
-```{r}
+```{webr}
 #| label: fig-encogimiento
-#| fig-cap: "Rectas individuales ajustadas por separado (gris) frente a las predicciones del modelo mixto (rojo) y al efecto fijo promedio (negro). El modelo mixto acerca las rectas extremas al promedio y es más estable."
 #| fig-height: 5
+#| autorun: true
+#| warning: false
 sleepstudy$pred_mixto <- predict(m_pen)
 sleepstudy$pred_pob   <- predict(m_pen, re.form = NA)   # solo efectos fijos
 
@@ -220,15 +270,20 @@ ggplot(sleepstudy, aes(Days)) +
   labs(x = "Días", y = "Reacción (ms)")
 ```
 
+::: {.pie-live}
+Rectas individuales ajustadas por separado (gris) frente a las predicciones del modelo mixto (rojo) y al efecto fijo promedio (negro). El modelo mixto acerca las rectas extremas al promedio y es más estable.
+:::
+
 ## 6. Diagnóstico
 
 Se revisan los residuos y también los efectos aleatorios, porque se supone que ambos son normales:
 
-```{r}
+```{webr}
 #| label: fig-diag-mixto
-#| fig-cap: "Diagnóstico del modelo mixto. Izquierda: residuos frente a ajustados. Centro: Q-Q de los residuos. Derecha: Q-Q de los interceptos aleatorios."
 #| fig-height: 3.2
 #| fig-width: 10
+#| autorun: true
+#| warning: false
 library(patchwork)
 d <- tibble(aj = fitted(m_pen), res = resid(m_pen))
 re_int <- ranef(m_pen)$Subject[["(Intercept)"]]
@@ -241,6 +296,10 @@ re_int <- ranef(m_pen)$Subject[["(Intercept)"]]
    labs(x = "Teóricos", y = "Interceptos aleatorios"))
 ```
 
+::: {.pie-live}
+Diagnóstico del modelo mixto. Izquierda: residuos frente a ajustados. Centro: Q-Q de los residuos. Derecha: Q-Q de los interceptos aleatorios.
+:::
+
 ::: {.callout-tip}
 ## Consejo
 Con pocos grupos (menos de unos 5 a 6) es difícil estimar una varianza entre grupos. En ese caso conviene usar el grupo como efecto **fijo**. También, si aparece el aviso `singular fit`, el modelo es más complejo de lo que los datos permiten: simplifica los efectos aleatorios.
@@ -250,8 +309,10 @@ Con pocos grupos (menos de unos 5 a 6) es difícil estimar una varianza entre gr
 
 Cuando solo hay **dos momentos**, un modelo con intercepto aleatorio por sujeto es **equivalente** a la prueba t pareada. Lo comprobamos con los días 0 y 9:
 
-```{r}
+```{webr}
 #| label: equivalencia
+#| autorun: true
+#| warning: false
 dos <- sleepstudy |> filter(Days %in% c(0, 9))
 ancho <- dos |> select(Subject, Days, Reaction) |> pivot_wider(names_from = Days, values_from = Reaction, names_prefix = "d")
 
@@ -265,8 +326,10 @@ El valor p es **idéntico**. La ventaja del modelo mixto es que se generaliza a 
 
 `nlme::lme()` es el paquete clásico y permite especificar **estructuras de correlación** entre las mediciones del mismo sujeto, útil con series temporales. Por ejemplo, un proceso autorregresivo de orden 1 (AR1), donde mediciones consecutivas se parecen más que las lejanas:
 
-```{r}
+```{webr}
 #| label: nlme-ar1
+#| autorun: true
+#| warning: false
 m_ar1 <- lme(Reaction ~ Days, random = ~ 1 | Subject,
              correlation = corAR1(form = ~ Days | Subject), data = sleepstudy)
 summary(m_ar1)$tTable
@@ -284,8 +347,10 @@ $$
 altura = Asym + (R_0 - Asym)\, e^{-e^{lrc}\, edad}
 $$
 
-```{r}
+```{webr}
 #| label: nlme-no-lineal
+#| autorun: true
+#| warning: false
 m_nl <- nlme(height ~ SSasymp(age, Asym, R0, lrc),
              data = Loblolly,
              fixed = Asym + R0 + lrc ~ 1,
@@ -294,10 +359,11 @@ m_nl <- nlme(height ~ SSasymp(age, Asym, R0, lrc),
 summary(m_nl)$tTable
 ```
 
-```{r}
+```{webr}
 #| label: fig-nlme
-#| fig-cap: "Crecimiento de 14 pinos. Puntos: datos; líneas: curvas ajustadas por árbol; línea negra: curva promedio de la población."
 #| fig-height: 3.6
+#| autorun: true
+#| warning: false
 edades <- seq(3, 25, length.out = 100)
 curva_pob <- tibble(age = edades, height = predict(m_nl, newdata = data.frame(age = edades, Seed = NA), level = 0))
 
@@ -311,6 +377,10 @@ Loblolly |>
   labs(x = "Edad (años)", y = "Altura (pies)")
 ```
 
+::: {.pie-live}
+Crecimiento de 14 pinos. Puntos: datos; líneas: curvas ajustadas por árbol; línea negra: curva promedio de la población.
+:::
+
 ## Ejercicios
 
 1. **Intercepto aleatorio.** Con `Orthodont` (paquete `nlme`), ajusta `distance ~ age + (1 | Subject)` con `lmer()`. ¿Cuánto crece la distancia por año? ¿Cuál es el ICC?
@@ -321,8 +391,10 @@ Loblolly |>
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
 #| label: soluciones
+#| autorun: true
+#| warning: false
 data(Orthodont, package = "nlme")
 o1 <- lmer(distance ~ age + (1 | Subject), data = Orthodont)
 o2 <- lmer(distance ~ age + (age | Subject), data = Orthodont)

@@ -4,10 +4,27 @@ subtitle: "Minicurso de R · Módulo 2"
 description: "Importar, limpiar, transformar, unir y reestructurar tablas de datos; fechas, factores y datos faltantes con dplyr, tidyr, lubridate y forcats."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, datos, tidyverse, dplyr, tidyr]
+engine: knitr
+webr:
+  packages: [tidyverse, lubridate, palmerpenguins]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(lubridate)
+  library(palmerpenguins)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 3 horas · **Nivel:** principiante–intermedio · **Prerrequisitos:** Módulos 0 y 1.
@@ -24,8 +41,10 @@ Al terminar este cuaderno podrás:
 5. Manejar **fechas**, **texto** y **factores**.
 6. Diagnosticar y tratar **datos faltantes**.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(tidyverse)   # dplyr, tidyr, readr, stringr, forcats, ggplot2...
 library(lubridate)   # fechas
 library(palmerpenguins)
@@ -38,8 +57,10 @@ Los datos vienen casi siempre en archivos de texto separados por comas (CSV). `r
 
 Como aquí no tenemos un archivo, primero **escribimos** uno temporal y luego lo leemos. Es el mismo procedimiento que con tus propios archivos:
 
-```{r}
+```{webr}
 #| label: importar
+#| autorun: true
+#| warning: false
 ruta <- tempfile(fileext = ".csv")
 
 muestras <- tibble(
@@ -56,8 +77,10 @@ leidos
 
 Observa que `read_csv()` reconoció `fecha` como fecha (`<date>`) y `temp_c` como número. Si necesitas controlar los tipos usa `col_types`:
 
-```{r}
+```{webr}
 #| label: col-types
+#| autorun: true
+#| warning: false
 read_csv(ruta, col_types = cols(estacion = col_character(),
                                 fecha = col_date("%Y-%m-%d"),
                                 .default = col_double()))
@@ -81,8 +104,10 @@ Un conjunto de datos es **ordenado** cuando cumple tres reglas (Wickham, 2014):
 
 Muchas tablas hechas para leer (con años en columnas, por ejemplo) violan la regla 1. Se llaman de formato **ancho**. Para analizar y graficar con R conviene el formato **largo**.
 
-```{r}
+```{webr}
 #| label: ancho
+#| autorun: true
+#| warning: false
 ancho <- tibble(
   pais = c("Colombia", "Perú", "Chile"),
   `2020` = c(50.9, 33.0, 19.4),
@@ -94,8 +119,10 @@ ancho
 
 `pivot_longer()` convierte columnas en filas y `pivot_wider()` hace lo contrario:
 
-```{r}
+```{webr}
 #| label: pivot
+#| autorun: true
+#| warning: false
 largo <- ancho |>
   pivot_longer(cols = -pais, names_to = "anio", values_to = "poblacion_millones") |>
   mutate(anio = as.integer(anio))
@@ -105,10 +132,11 @@ largo |>
   pivot_wider(names_from = pais, values_from = poblacion_millones)
 ```
 
-```{r}
+```{webr}
 #| label: fig-largo
-#| fig-cap: "El formato largo se mapea directamente a la estética de ggplot2: una columna para el eje x, una para el eje y y otra para el color."
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
   geom_line() + geom_point() +
   scale_x_continuous(breaks = 2020:2022) +
@@ -116,6 +144,10 @@ ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
   labs(x = "Año", y = "Población (millones)") +
   theme_minimal(base_size = 12)
 ```
+
+::: {.pie-live}
+El formato largo se mapea directamente a la estética de ggplot2: una columna para el eje x, una para el eje y y otra para el color.
+:::
 
 ## 3. Los verbos de dplyr
 
@@ -131,13 +163,17 @@ ggplot(largo, aes(anio, poblacion_millones, colour = pais)) +
 
 Usamos la tabla de pingüinos de Palmer (344 pingüinos de tres especies en la Antártida):
 
-```{r}
+```{webr}
 #| label: pinguinos
+#| autorun: true
+#| warning: false
 glimpse(penguins)
 ```
 
-```{r}
+```{webr}
 #| label: verbos
+#| autorun: true
+#| warning: false
 penguins |>
   select(especie = species, isla = island, masa_g = body_mass_g, sexo = sex) |>
   filter(!is.na(masa_g), sexo == "female") |>
@@ -148,8 +184,10 @@ penguins |>
 
 Resumir por grupos:
 
-```{r}
+```{webr}
 #| label: resumen-grupos
+#| autorun: true
+#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species, island) |>
@@ -163,8 +201,10 @@ penguins |>
 
 Un problema frecuente es quedarse con la fila de mayor valor de cada grupo. `slice_max()` lo resuelve sin código complicado:
 
-```{r}
+```{webr}
 #| label: slice-max
+#| autorun: true
+#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species) |>
@@ -174,8 +214,10 @@ penguins |>
 
 ### Varias columnas a la vez con `across()`
 
-```{r}
+```{webr}
 #| label: across
+#| autorun: true
+#| warning: false
 penguins |>
   group_by(species) |>
   summarise(across(where(is.numeric), \(x) mean(x, na.rm = TRUE)))
@@ -192,8 +234,10 @@ Cuando la información está repartida en varias tablas se unen por una **llave*
 | `full_join(x, y)` | todas las filas de ambas |
 | `anti_join(x, y)` | filas de `x` sin pareja en `y` |
 
-```{r}
+```{webr}
 #| label: joins
+#| autorun: true
+#| warning: false
 estaciones <- tibble(estacion = c("E01", "E02", "E03", "E05"),
                      municipio = c("Tumaco", "Buenaventura", "Bahía Solano", "Nuquí"))
 
@@ -206,8 +250,10 @@ leidos |> anti_join(estaciones, by = "estacion")     # muestras sin municipio
 
 Si tienes un archivo por mes (o por estación) con las mismas columnas, léelos todos y apílalos:
 
-```{r}
+```{webr}
 #| label: varios-archivos
+#| autorun: true
+#| warning: false
 carpeta <- file.path(tempdir(), "mensual")
 dir.create(carpeta, showWarnings = FALSE)
 
@@ -227,8 +273,10 @@ todos
 
 Un problema típico es que los códigos pierden los ceros a la izquierda al importarlos (`"007"` se vuelve `7`). `str_pad()` los recupera:
 
-```{r}
+```{webr}
 #| label: stringr
+#| autorun: true
+#| warning: false
 codigos <- c(7, 42, 105)
 str_pad(codigos, width = 4, side = "left", pad = "0")
 
@@ -241,8 +289,10 @@ str_detect(nombres, regex("cali", ignore_case = TRUE))
 
 Las fechas se guardan como números (días desde 1970-01-01), lo que permite restarlas y extraer componentes. Las funciones `ymd()`, `dmy()`, `mdy()` interpretan el orden que tenga el texto:
 
-```{r}
+```{webr}
 #| label: fechas
+#| autorun: true
+#| warning: false
 f <- dmy(c("15/03/2025", "01/07/2025", "31/12/2025"))
 f
 year(f); month(f, label = TRUE); wday(f, label = TRUE)
@@ -251,10 +301,11 @@ interval(f[1], f[3]) / months(1)     # diferencia en meses
 seq(f[1], by = "month", length.out = 4)
 ```
 
-```{r}
+```{webr}
 #| label: fig-fechas
-#| fig-cap: "Agrupar por mes con floor_date() es la forma más simple de pasar de datos diarios a mensuales."
 #| fig-height: 3
+#| autorun: true
+#| warning: false
 diario <- tibble(fecha = seq(ymd("2025-01-01"), ymd("2025-06-30"), by = "day"),
                  lluvia = rgamma(181, shape = 0.6, scale = 8))
 
@@ -269,14 +320,19 @@ diario |>
   theme_minimal(base_size = 12)
 ```
 
+::: {.pie-live}
+Agrupar por mes con floor_date() es la forma más simple de pasar de datos diarios a mensuales.
+:::
+
 ### Factores con `forcats`
 
 Un **factor** es una variable categórica con un conjunto fijo de niveles, y su orden define cómo se ordenan tablas y gráficos.
 
-```{r}
+```{webr}
 #| label: fig-factores
-#| fig-cap: "fct_reorder() ordena las categorías por su valor, lo que hace el gráfico mucho más fácil de leer."
 #| fig-height: 2.8
+#| autorun: true
+#| warning: false
 penguins |>
   filter(!is.na(body_mass_g)) |>
   group_by(species) |>
@@ -287,6 +343,10 @@ penguins |>
   labs(x = "Masa media (g)", y = NULL) +
   theme_minimal(base_size = 12)
 ```
+
+::: {.pie-live}
+fct_reorder() ordena las categorías por su valor, lo que hace el gráfico mucho más fácil de leer.
+:::
 
 Otras funciones útiles: `fct_relevel()` (cambiar el orden a mano), `fct_recode()` (renombrar niveles), `fct_lump_n()` (agrupar niveles raros en "Otros") y `droplevels()` (descartar niveles sin datos).
 
@@ -300,8 +360,10 @@ Antes de decidir qué hacer con los `NA` hay que preguntarse **por qué faltan**
 
 Primero, contar dónde faltan los datos:
 
-```{r}
+```{webr}
 #| label: faltantes
+#| autorun: true
+#| warning: false
 penguins |>
   summarise(across(everything(), \(x) sum(is.na(x)))) |>
   pivot_longer(everything(), names_to = "variable", values_to = "faltantes") |>
@@ -310,8 +372,10 @@ penguins |>
 
 Luego, explorar si faltan de forma aleatoria: ¿hay más `NA` en el sexo según la especie o la isla?
 
-```{r}
+```{webr}
 #| label: patron-faltantes
+#| autorun: true
+#| warning: false
 penguins |>
   group_by(species, island) |>
   summarise(prop_sexo_faltante = mean(is.na(sex)), n = n(), .groups = "drop")
@@ -319,8 +383,10 @@ penguins |>
 
 Las opciones más simples para tratarlos son: **eliminar** (`drop_na()`), que es razonable si es MCAR y son pocos casos, o **imputar** (reemplazar por un valor razonable), por ejemplo con la mediana del grupo:
 
-```{r}
+```{webr}
 #| label: imputacion
+#| autorun: true
+#| warning: false
 completos <- penguins |> drop_na(body_mass_g, sex)
 nrow(penguins); nrow(completos)
 
@@ -348,8 +414,10 @@ Reemplazar por la media o la mediana reduce artificialmente la variabilidad y pu
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
 #| label: soluciones
+#| autorun: true
+#| warning: false
 # 1
 tmp <- tempfile(fileext = ".csv"); write_csv(muestras, tmp)
 all.equal(muestras, read_csv(tmp, show_col_types = FALSE), check.attributes = FALSE)

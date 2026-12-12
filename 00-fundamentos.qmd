@@ -4,10 +4,26 @@ subtitle: "Minicurso de R · Módulo 0"
 description: "Objetos, vectores, matrices, ayuda, paquetes y buenas prácticas de estilo para empezar a programar en R."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, fundamentos, vectores, matrices]
+engine: knitr
+webr:
+  packages: [ggplot2, tidyverse]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(tidyverse)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 1,5 horas · **Nivel:** principiante · **Prerrequisitos:** ninguno (solo tener R y RStudio instalados).
@@ -23,8 +39,10 @@ Al terminar este cuaderno podrás:
 4. Buscar ayuda e instalar paquetes.
 5. Escribir código legible siguiendo una guía de estilo.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(ggplot2)
 ```
 
@@ -32,8 +50,10 @@ library(ggplot2)
 
 R evalúa expresiones y muestra el resultado. Los operadores aritméticos son `+`, `-`, `*`, `/`, `^` (potencia), `%%` (residuo) y `%/%` (división entera).
 
-```{r}
+```{webr}
 #| label: calculadora
+#| autorun: true
+#| warning: false
 3 + 8
 6 * 98
 sqrt(200)
@@ -44,8 +64,10 @@ sqrt(200)
 
 Para guardar un resultado se usa el operador de asignación `<-` (atajo en RStudio: `Alt` + `-`):
 
-```{r}
+```{webr}
 #| label: asignacion
+#| autorun: true
+#| warning: false
 radio <- 4
 area <- pi * radio^2
 area
@@ -69,8 +91,10 @@ En R casi todo es un **vector**: una colección ordenada de elementos del **mism
 
 Se crean con la función `c()` (de *combine*):
 
-```{r}
+```{webr}
 #| label: vectores
+#| autorun: true
+#| warning: false
 v_num  <- c(3, 9, 81)
 v_text <- c("alef", "bet", "gimel")   # el texto siempre va entre comillas
 v_bool <- c(TRUE, FALSE, TRUE)
@@ -83,16 +107,20 @@ length(v_num)
 
 Si mezclas tipos, R los convierte al más general (*coerción*): lógico → numérico → texto.
 
-```{r}
+```{webr}
 #| label: coercion
+#| autorun: true
+#| warning: false
 c(1, TRUE, FALSE)      # lógico pasa a numérico
 c(1, "a", TRUE)        # todo pasa a texto
 ```
 
 Un vector puede tener **nombres**, lo que lo vuelve parecido a un diccionario:
 
-```{r}
+```{webr}
 #| label: vector-nombrado
+#| autorun: true
+#| warning: false
 prendas <- c(zapatos = "mocasines", gorra = "Yankees", camisa = "blanca")
 prendas
 names(prendas)
@@ -103,8 +131,10 @@ prendas["gorra"]
 
 Las operaciones se aplican **elemento a elemento**, sin necesidad de bucles. Esta idea, llamada *vectorización*, es la que hace que R sea rápido y conciso:
 
-```{r}
+```{webr}
 #| label: vectorizacion
+#| autorun: true
+#| warning: false
 x <- 1:10                # secuencia del 1 al 10
 x * 2
 x^2
@@ -113,10 +143,11 @@ seq(0, 1, by = 0.25)
 rep(c("a", "b"), times = 3)
 ```
 
-```{r}
+```{webr}
 #| label: fig-vectorizacion
-#| fig-cap: "Una sola línea de código vectorizado genera 200 puntos de una función. No hizo falta un bucle."
 #| fig-height: 3.2
+#| autorun: true
+#| warning: false
 x <- seq(0, 4 * pi, length.out = 200)
 datos <- data.frame(x = x, seno = sin(x), amortiguada = exp(-x / 5) * sin(x))
 
@@ -128,12 +159,18 @@ ggplot(datos, aes(x)) +
   theme_minimal(base_size = 12)
 ```
 
+::: {.pie-live}
+Una sola línea de código vectorizado genera 200 puntos de una función. No hizo falta un bucle.
+:::
+
 ### Indexación
 
 Para extraer elementos se usan corchetes `[ ]` con tres opciones: posiciones, un vector lógico o nombres.
 
-```{r}
+```{webr}
 #| label: indexacion
+#| autorun: true
+#| warning: false
 animales <- c("Elefante", "Jirafa", "Burro", "Caballo", "Cebra")
 
 animales[2]            # una posición
@@ -147,8 +184,10 @@ animales[nchar(animales) > 5]   # con una condición lógica
 
 Las comparaciones (`<`, `>`, `<=`, `>=`, `==`, `!=`) devuelven vectores lógicos. Se combinan con `&` (y), `|` (o) y `!` (no).
 
-```{r}
+```{webr}
 #| label: comparaciones
+#| autorun: true
+#| warning: false
 edades <- c(12, 25, 37, 8, 64, 19)
 
 edades > 18
@@ -168,8 +207,10 @@ Para comparar igualdad se usa `==`, no `=`. Además, con números decimales evit
 
 Un dato ausente se representa con `NA`. Casi cualquier operación con `NA` da `NA`, así que hay que decirle a R cómo tratarlo:
 
-```{r}
+```{webr}
 #| label: na
+#| autorun: true
+#| warning: false
 temperatura <- c(21.5, 23.1, NA, 22.8, NA, 24.0)
 
 mean(temperatura)                   # NA
@@ -182,8 +223,10 @@ sum(is.na(temperatura))             # cuántos faltan
 
 Una **matriz** es un vector con dos dimensiones (filas y columnas) y elementos del mismo tipo.
 
-```{r}
+```{webr}
 #| label: matrices
+#| autorun: true
+#| warning: false
 M <- matrix(1:12, nrow = 3, ncol = 4)
 M
 
@@ -195,8 +238,10 @@ dim(M); nrow(M); ncol(M)
 
 Se pueden nombrar filas y columnas y luego indexar por posición o por nombre con `[fila, columna]`:
 
-```{r}
+```{webr}
 #| label: subconjuntos-matriz
+#| autorun: true
+#| warning: false
 precipitacion <- matrix(c(120, 98, 45, 60, 150, 110, 70, 80, 130, 105, 55, 65),
                         nrow = 3, byrow = TRUE,
                         dimnames = list(estacion = c("Norte", "Centro", "Sur"),
@@ -211,8 +256,10 @@ precipitacion[precipitacion > 100] # valores mayores a 100
 
 Las sumas y promedios por fila o columna se calculan con `rowSums()`, `colMeans()` y afines, o con `apply()`:
 
-```{r}
+```{webr}
 #| label: resumen-matriz
+#| autorun: true
+#| warning: false
 rowSums(precipitacion)
 colMeans(precipitacion)
 apply(precipitacion, MARGIN = 1, FUN = max)   # máximo por fila
@@ -222,8 +269,10 @@ apply(precipitacion, MARGIN = 1, FUN = max)   # máximo por fila
 
 Los operadores `+`, `-`, `*` actúan **elemento a elemento**. El producto matricial se escribe con `%*%`.
 
-```{r}
+```{webr}
 #| label: aritmetica-matrices
+#| autorun: true
+#| warning: false
 A <- matrix(c(2, 1, 1, 3), 2)
 B <- matrix(c(1, 0, 4, 2), 2)
 
@@ -238,8 +287,10 @@ det(A)         # determinante
 
 Un sistema de ecuaciones $A\mathbf{x} = \mathbf{b}$ se resuelve con `solve(A, b)`:
 
-```{r}
+```{webr}
 #| label: sistema
+#| autorun: true
+#| warning: false
 b <- c(5, 10)
 solve(A, b)
 ```
@@ -303,8 +354,10 @@ Sobre las rutas: crea un **proyecto de RStudio** (`.Rproj`) por cada análisis; 
 ::: {.callout-note collapse="true"}
 ## Soluciones sugeridas
 
-```{r}
+```{webr}
 #| label: soluciones
+#| autorun: true
+#| warning: false
 edades <- c(12, 25, 37, 8, 64, 19)
 promedio <- mean(edades)
 edades[edades > promedio]

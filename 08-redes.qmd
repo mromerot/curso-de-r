@@ -4,10 +4,31 @@ subtitle: "Minicurso de R · Módulo 8"
 description: "De la matriz de adyacencia a las comunidades: teoría, código y ejercicios para analizar redes con igraph y ggraph."
 author: "Mauricio Romero"
 date: 2026-09-25
-format: html
 editor: visual
 categories: [R, redes, igraph, grafos]
+engine: knitr
+webr:
+  packages: [igraph, ggraph, tidygraph, ggplot2, dplyr, patchwork, igraphdata, knitr, tidyr]
 ---
+
+{{< include ./_extensions/r-wasm/live/_knitr.qmd >}}
+
+```{webr}
+#| include: false
+#| autorun: true
+#| warning: false
+# Carga los paquetes sin mensajes de arranque.
+options(tidyverse.quiet = TRUE)
+suppressPackageStartupMessages({
+  library(igraph)
+  library(ggraph)
+  library(tidygraph)
+  library(ggplot2)
+  library(dplyr)
+  library(patchwork)
+  library(igraphdata)
+})
+```
 
 ::: {.callout-note appearance="minimal"}
 **Duración estimada:** 2 horas · **Nivel:** intermedio · **Prerrequisitos:** vectores y matrices en R, `data.frame` y nociones básicas de `ggplot2`.
@@ -24,8 +45,10 @@ Al terminar este cuaderno podrás:
 5. Detectar **comunidades** y comparar una red real con modelos aleatorios.
 6. Analizar una **matriz de conectividad** dirigida y ponderada.
 
-```{r}
+```{webr}
 #| label: paquetes
+#| autorun: true
+#| warning: false
 library(igraph)      # análisis de redes
 library(ggraph)      # visualización con la gramática de gráficos
 library(tidygraph)   # redes "ordenadas" (tidy)
@@ -62,8 +85,10 @@ Toda red con $n$ nodos se resume en una matriz cuadrada $A$ de $n \times n$, don
 
 Empecemos con una red pequeña de cinco nodos escrita como matriz:
 
-```{r}
+```{webr}
 #| label: matriz-adyacencia
+#| autorun: true
+#| warning: false
 nodos <- letters[1:5]
 A <- rbind(c(0, 1, 0, 0, 1),
            c(1, 0, 0, 1, 0),
@@ -74,8 +99,10 @@ dimnames(A) <- list(nodos, nodos)
 A
 ```
 
-```{r}
+```{webr}
 #| label: red-desde-matriz
+#| autorun: true
+#| warning: false
 g <- graph_from_adjacency_matrix(A, mode = "directed")
 g
 ```
@@ -86,8 +113,10 @@ La primera línea del resultado se lee así: `DN-- 5 8` significa que la red es 
 
 Hay tres formas habituales de crear una red: desde una matriz (arriba), desde una **lista de enlaces** o con una descripción textual.
 
-```{r}
+```{webr}
 #| label: lista-enlaces
+#| autorun: true
+#| warning: false
 enlaces <- data.frame(
   origen  = c("Ana", "Ana", "Beto", "Carla", "Carla", "Diego", "Elena"),
   destino = c("Beto", "Carla", "Carla", "Diego", "Elena", "Elena", "Ana"),
@@ -105,8 +134,10 @@ g2
 
 Los **atributos** se consultan y modifican con `V()` (nodos) y `E()` (enlaces):
 
-```{r}
+```{webr}
 #| label: atributos
+#| autorun: true
+#| warning: false
 V(g2)$name
 V(g2)$area
 E(g2)$peso
@@ -116,10 +147,11 @@ E(g2)$peso
 
 `ggraph` usa la misma gramática que `ggplot2`: capas de enlaces (`geom_edge_*`) y de nodos (`geom_node_*`).
 
-```{r}
+```{webr}
 #| label: fig-red-basica
-#| fig-cap: "Red dirigida y ponderada de cinco personas. El grosor del enlace es su peso y el color del nodo es su área."
 #| fig-height: 4.5
+#| autorun: true
+#| warning: false
 ggraph(g2, layout = "circle") +
   geom_edge_link(aes(width = peso),
                  arrow = arrow(length = unit(3, "mm"), type = "closed"),
@@ -130,6 +162,10 @@ ggraph(g2, layout = "circle") +
   scale_colour_brewer(palette = "Set2", name = "Área") +
   theme_graph(base_family = "sans")
 ```
+
+::: {.pie-live}
+Red dirigida y ponderada de cinco personas. El grosor del enlace es su peso y el color del nodo es su área.
+:::
 
 ::: {.callout-tip}
 ## Consejo
@@ -158,8 +194,10 @@ donde $\sigma_{st}$ es el número de caminos más cortos entre $s$ y $t$, y $\si
 
 Usaremos la red clásica del club de karate de Zachary (34 personas, 1970s), que se dividió en dos grupos tras un conflicto.
 
-```{r}
+```{webr}
 #| label: karate
+#| autorun: true
+#| warning: false
 data(karate, package = "igraphdata")
 karate <- upgrade_graph(karate)
 karate <- delete_edge_attr(karate, "weight")  # usamos la versión sin pesos
@@ -170,8 +208,10 @@ karate
 Los datos originales traen un peso en cada enlace (cuántos contextos comparten dos personas). Lo eliminamos para tratar la red como no ponderada; si se dejara, `closeness()` y `betweenness()` usarían el peso como **distancia** y los resultados serían engañosos.
 :::
 
-```{r}
+```{webr}
 #| label: centralidades
+#| autorun: true
+#| warning: false
 centralidad <- tibble(
   nodo          = V(karate)$name,
   grado         = degree(karate),
@@ -189,11 +229,12 @@ centralidad |>
 
 Las medidas suelen coincidir en los nodos más importantes, pero no en el orden. Se ve mejor dibujando la red cuatro veces, con el tamaño del nodo proporcional a cada medida:
 
-```{r}
+```{webr}
 #| label: fig-centralidades
-#| fig-cap: "Cuatro medidas de centralidad sobre la red del club de karate. El instructor (*Mr Hi*) y el presidente (*John A*) dominan en todas, pero la intermediación destaca además a nodos puente como el *Actor 32*, que tiene solo 6 contactos y aun así es el quinto con mayor intermediación."
 #| fig-height: 7
 #| fig-width: 8
+#| autorun: true
+#| warning: false
 grafo_c <- as_tbl_graph(karate) |>
   mutate(grado = centrality_degree(),
          cercania = centrality_closeness(),
@@ -216,6 +257,10 @@ dibujar <- function(var, titulo) {
 (dibujar("intermediacion", "Intermediación") | dibujar("pagerank", "PageRank"))
 ```
 
+::: {.pie-live}
+Cuatro medidas de centralidad sobre la red del club de karate. El instructor (*Mr Hi*) y el presidente (*John A*) dominan en todas, pero la intermediación destaca además a nodos puente como el *Actor 32*, que tiene solo 6 contactos y aun así es el quinto con mayor intermediación.
+:::
+
 ::: {.callout-warning}
 ## Error frecuente
 `closeness()` solo está bien definida en redes **conexas**. Si la red tiene varios componentes, calcúlala por componente o usa la versión armónica. Interpreta siempre la centralidad según el fenómeno: en una red de contagio, la intermediación importa más que el grado.
@@ -231,8 +276,10 @@ Además de los nodos, interesa describir la red completa:
 - **Coeficiente de agrupamiento** (*clustering*): probabilidad de que dos vecinos de un nodo también sean vecinos entre sí ("los amigos de mis amigos son mis amigos").
 - **Componentes**: subredes conexas separadas.
 
-```{r}
+```{webr}
 #| label: estructura
+#| autorun: true
+#| warning: false
 tibble(
   nodos = vcount(karate),
   enlaces = ecount(karate),
@@ -250,15 +297,20 @@ tibble(
 
 En muchas redes reales unos pocos nodos concentran muchos enlaces (*hubs*) y la mayoría tiene pocos. Es la distribución del grado:
 
-```{r}
+```{webr}
 #| label: fig-distribucion-grado
-#| fig-cap: "Distribución del grado en la red del club de karate: la mayoría de las personas tiene pocos contactos y solo un par actúa como hub."
 #| fig-height: 3.5
+#| autorun: true
+#| warning: false
 ggplot(centralidad, aes(grado)) +
   geom_histogram(binwidth = 1, fill = "#2a9d8f", colour = "white") +
   labs(x = "Grado (número de contactos)", y = "Número de nodos") +
   theme_minimal(base_size = 12)
 ```
+
+::: {.pie-live}
+Distribución del grado en la red del club de karate: la mayoría de las personas tiene pocos contactos y solo un par actúa como hub.
+:::
 
 ## 5. Comunidades
 
@@ -270,8 +322,10 @@ $$
 
 que compara los enlaces observados dentro de cada grupo con los esperados al azar ($k_i$ es el grado del nodo $i$ y $\delta$ vale 1 si $i$ y $j$ están en la misma comunidad).
 
-```{r}
+```{webr}
 #| label: comunidades
+#| autorun: true
+#| warning: false
 com <- cluster_louvain(karate)
 com
 modularity(com)
@@ -279,16 +333,19 @@ modularity(com)
 
 Podemos comparar las comunidades detectadas con la división real del club (atributo `Faction`):
 
-```{r}
+```{webr}
 #| label: comparar-facciones
+#| autorun: true
+#| warning: false
 table(comunidad = membership(com), faccion = V(karate)$Faction)
 compare(com, V(karate)$Faction, method = "nmi")
 ```
 
-```{r}
+```{webr}
 #| label: fig-comunidades
-#| fig-cap: "Comunidades detectadas con Louvain (color) sobre la red del club de karate."
 #| fig-height: 5
+#| autorun: true
+#| warning: false
 ggraph(xy) +
   geom_edge_link(colour = "grey80") +
   geom_node_point(aes(colour = factor(membership(com))), size = 6) +
@@ -296,6 +353,10 @@ ggraph(xy) +
   scale_colour_brewer(palette = "Dark2", name = "Comunidad") +
   theme_graph(base_family = "sans")
 ```
+
+::: {.pie-live}
+Comunidades detectadas con Louvain (color) sobre la red del club de karate.
+:::
 
 ## 6. Modelos de redes aleatorias
 
@@ -305,11 +366,12 @@ Para saber si una propiedad de la red observada es "especial", se compara con mo
 - **Mundo pequeño** (Watts–Strogatz) `sample_smallworld()`: mucho agrupamiento y caminos cortos.
 - **Enlace preferencial** (Barabási–Albert) `sample_pa()`: los nodos nuevos prefieren conectarse a los que ya tienen muchos enlaces, lo que produce *hubs*.
 
-```{r}
+```{webr}
 #| label: fig-modelos
-#| fig-cap: "Tres modelos de red con 60 nodos. Erdős–Rényi (izquierda) no tiene estructura, Watts–Strogatz (centro) forma un anillo con atajos y Barabási–Albert (derecha) genera hubs."
 #| fig-height: 3.2
 #| fig-width: 9
+#| autorun: true
+#| warning: false
 n <- 60
 redes <- list(
   "Erdős–Rényi"      = sample_gnp(n, p = 0.06),
@@ -329,8 +391,14 @@ paneles <- Map(function(g, nombre) {
 wrap_plots(paneles, nrow = 1)
 ```
 
-```{r}
+::: {.pie-live}
+Tres modelos de red con 60 nodos. Erdős–Rényi (izquierda) no tiene estructura, Watts–Strogatz (centro) forma un anillo con atajos y Barabási–Albert (derecha) genera hubs.
+:::
+
+```{webr}
 #| label: comparar-modelos
+#| autorun: true
+#| warning: false
 resumen <- function(g) c(
   densidad       = edge_density(g),
   longitud_media = mean_distance(g),
@@ -351,8 +419,10 @@ Un caso frecuente en ecología marina es una **matriz de conectividad**: la fila
 
 Simulamos una matriz de conectividad de 12 sitios en una costa (la cercanía favorece el intercambio):
 
-```{r}
+```{webr}
 #| label: conectividad-datos
+#| autorun: true
+#| warning: false
 n_sitios <- 12
 sitios <- paste0("S", sprintf("%02d", 1:n_sitios))
 
@@ -368,8 +438,10 @@ dimnames(C) <- list(origen = sitios, destino = sitios)
 round(C[1:5, 1:5], 2)
 ```
 
-```{r}
+```{webr}
 #| label: conectividad-red
+#| autorun: true
+#| warning: false
 gc <- graph_from_adjacency_matrix(C, mode = "directed", weighted = TRUE)
 
 tibble(
@@ -384,11 +456,12 @@ tibble(
 
 Una matriz de adyacencia también se puede leer como un **mapa de calor**, que muestra de un vistazo el patrón de conexiones:
 
-```{r}
+```{webr}
 #| label: fig-conectividad
-#| fig-cap: "Matriz de conectividad entre 12 sitios. Los valores altos cerca de la diagonal reflejan que el intercambio es mayor entre sitios vecinos y la asimetría refleja una corriente dominante hacia los sitios de numeración mayor."
 #| fig-height: 4.5
 #| fig-width: 5.5
+#| autorun: true
+#| warning: false
 as.data.frame(as.table(C)) |>
   ggplot(aes(destino, origen, fill = Freq)) +
   geom_tile(colour = "white") +
@@ -400,6 +473,10 @@ as.data.frame(as.table(C)) |>
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5))
 ```
 
+::: {.pie-live}
+Matriz de conectividad entre 12 sitios. Los valores altos cerca de la diagonal reflejan que el intercambio es mayor entre sitios vecinos y la asimetría refleja una corriente dominante hacia los sitios de numeración mayor.
+:::
+
 ## 8. PageRank paso a paso
 
 PageRank es la base del buscador original de Google. Imagina una persona que navega al azar: con probabilidad $\beta$ (típicamente 0,85) sigue un enlace de la página en la que está y con probabilidad $1-\beta$ salta a una página cualquiera. El PageRank es la fracción de tiempo que pasa en cada página a largo plazo, es decir, el **vector propio principal** de la matriz
@@ -410,8 +487,10 @@ $$
 
 donde $P$ es la matriz de transición (cada fila de $A$ dividida por la suma de esa fila). Lo calculamos a mano y lo comparamos con `igraph`:
 
-```{r}
+```{webr}
 #| label: pagerank-manual
+#| autorun: true
+#| warning: false
 g_web <- make_graph(c(1,2, 1,3, 1,4, 2,3, 2,6, 3,1, 3,5, 4,2, 4,1,
                       4,5, 5,2, 5,6, 6,3, 6,4), directed = TRUE)
 
@@ -451,8 +530,10 @@ Los tres métodos coinciden. El método de la potencia (multiplicar repetidament
 ::: {.callout-note collapse="true"}
 ## Solución sugerida del ejercicio 1
 
-```{r}
+```{webr}
 #| label: solucion-1
+#| autorun: true
+#| warning: false
 A4 <- matrix(0, 4, 4, dimnames = list(letters[1:4], letters[1:4]))
 A4["a","b"] <- A4["b","c"] <- A4["c","d"] <- A4["d","a"] <- 1
 A4 <- A4 + t(A4)                     # hacerla simétrica (no dirigida)
@@ -465,10 +546,11 @@ edge_density(g4)                     # 4 enlaces de 6 posibles = 0.667
 ::: {.callout-note collapse="true"}
 ## Solución sugerida del ejercicio 4
 
-```{r}
+```{webr}
 #| label: solucion-4
 #| fig-height: 3
-#| fig-cap: "Grado máximo en 100 redes de cada modelo: el enlace preferencial produce hubs mucho mayores."
+#| autorun: true
+#| warning: false
 sim <- bind_rows(
   tibble(modelo = "Erdős–Rényi",
          gmax = replicate(100, max(degree(sample_gnp(60, p = 0.065))))),
@@ -481,6 +563,10 @@ ggplot(sim, aes(gmax, fill = modelo)) +
   labs(x = "Grado máximo", y = "Frecuencia") +
   theme_minimal(base_size = 12)
 ```
+
+::: {.pie-live}
+Grado máximo en 100 redes de cada modelo: el enlace preferencial produce hubs mucho mayores.
+:::
 :::
 
 ## Para profundizar
